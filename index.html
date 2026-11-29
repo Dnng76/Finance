@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 104</title>
+<title>Finance Tracker · build 105</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -594,7 +594,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 104 · playful touches";
+  var VERSION = "build 105 · check-up fixes";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -924,17 +924,22 @@
       var days = Math.round((due - now) / 86400000);
       if (days >= 0 && days <= horizon) events.push({ days: days, icon: "🧾", label: x.name, amt: -num(x.amount), tag: "Subscription", act: "delSub", srcId: x.id });
     });
-    var p = state.payday || {}, pnx = nextPayday(false);
-    if (pnx) {
-      var pdays = Math.round((pnx.date - now) / 86400000);
-      if (pdays >= 0 && pdays <= horizon) events.push({ days: pdays, icon: "⏰", label: p.label || "Payday", amt: num(p.amount), tag: "Income" });
-    }
+    var incomeDays = {};
     (state.recurring || []).forEach(function (r) {
       var occ = recurDateIn(r, now.getFullYear(), now.getMonth());
       if (occ < now) occ = recurDateIn(r, now.getFullYear(), now.getMonth() + 1);
       var rdays = Math.round((occ - now) / 86400000);
-      if (rdays >= 0 && rdays <= horizon) events.push({ days: rdays, icon: r.type === "income" ? "⏰" : "🔁", label: r.note || r.category || "Recurring", amt: r.type === "income" ? num(r.amount) : -num(r.amount), tag: "Recurring", act: "delRecurring", srcId: r.id });
+      if (rdays >= 0 && rdays <= horizon) {
+        if (r.type === "income") incomeDays[rdays] = 1;
+        events.push({ days: rdays, icon: r.type === "income" ? "⏰" : "🔁", label: r.note || r.category || "Recurring", amt: r.type === "income" ? num(r.amount) : -num(r.amount), tag: "Recurring", act: "delRecurring", srcId: r.id });
+      }
     });
+    var p = state.payday || {}, pnx = nextPayday(false);
+    if (pnx) {
+      var pdays = Math.round((pnx.date - now) / 86400000);
+      // Build 105: if a recurring income already lands that day, that IS your pay — don't list the same money twice.
+      if (pdays >= 0 && pdays <= horizon && !incomeDays[pdays]) events.push({ days: pdays, icon: "⏰", label: p.label || "Payday", amt: num(p.amount) > 0 ? num(p.amount) : null, tag: "Income" });
+    }
     events.sort(function (a, b) { return a.days - b.days; });
     var curYm = ymOfDate(now);
     // What's still due on debts this month — regular payments too, not only months with a custom plan.
@@ -942,7 +947,7 @@
     if (!events.length && plannedDebt <= 0) return "";
     var rows = events.map(function (e) {
       var whenTxt = e.days === 0 ? "today" : "in " + e.days + " day" + (e.days === 1 ? "" : "s");
-      var amtTxt = e.amt >= 0 ? '<span class="pos">+' + fmt(e.amt) + '</span>' : '<span class="neg">' + fmt(Math.abs(e.amt)) + '</span>';
+      var amtTxt = e.amt == null ? '' : e.amt >= 0 ? '<span class="pos">+' + fmt(e.amt) + '</span>' : '<span class="neg">' + fmt(Math.abs(e.amt)) + '</span>';
       var del = e.act ? '<button class="icon-btn" data-act="' + e.act + '" data-id="' + e.srcId + '" title="Delete">✕</button>' : '';
       return '<div class="row-between" style="padding:11px 0;border-bottom:1px solid var(--border)">' +
         '<span style="display:flex;align-items:center;gap:11px"><span style="font-size:18px">' + e.icon + '</span><span><strong>' + esc(e.label) + '</strong><br><span class="mini">' + e.tag + ' · ' + whenTxt + '</span></span></span>' +
@@ -2729,12 +2734,15 @@
       '</div>' + (saEditing ? saEditor(s) : "") + (editing ? spEditor(s) : "") +
       '<div style="text-align:center;margin:12px 0 14px;font-size:15px">' +
         (over ? '⚠ You\'ve gone past your limit — try to keep spending to essentials until ' + s.endLabel + '.'
+          // Build 105: on the last day, "≈ S$X a day until <today> · today: S$X left" said the same number twice.
+          : s.days === 1 ? 'Last day — <strong class="' + (s.todayLeft < 0 ? "neg" : "pos") + '">' + fmt(Math.abs(s.todayLeft)) + '</strong> ' + (s.todayLeft < 0 ? 'over today' : 'left to spend today')
           : '≈ <strong>' + fmt(s.perDay) + '</strong> a day until ' + s.endLabel +
             ' · <span style="white-space:nowrap">today: <strong class="' + (s.todayLeft < 0 ? "neg" : "pos") + '">' + (s.todayLeft < 0 ? fmt(-s.todayLeft) + ' over' : fmt(s.todayLeft) + ' left') + '</strong></span>') + '</div>' +
       '<div class="progress" style="height:10px"><div style="width:' + pct + '%;background:' + (over ? "var(--red)" : pct > 85 ? "var(--yellow)" : "linear-gradient(90deg,var(--accent),var(--accent2))") + '"></div></div>' +
       '<div class="row-between mini" style="margin-top:7px"><span>Spent ' + fmt(s.spent) + ' of ' + fmt(s.limit) +
         (s.adj ? ' (' + fmt(s.base) + (s.adj > 0 ? ' + ' : ' − ') + fmt(Math.abs(s.adj)) + (s.adj > 0 ? ' added' : ' taken off') + ' this month)' : s.fromCats ? ' (your category budgets)' : '') + '</span>' +
-        '<span>' + (s.isDefault ? s.days + (s.days === 1 ? " day" : " days") + " incl. today" : "counting to " + s.endLabel) + '</span></div>' +
+        // Build 105: "N days incl. today" repeated the big DAYS LEFT number above; only say where it counts to if you changed it.
+        (s.isDefault ? '' : '<span style="white-space:nowrap">to ' + s.endLabel + '</span>') + '</div>' +
       (s.debtPaid > 0 ? '<div class="mini" style="margin-top:4px">Debt payments aren\'t counted here.</div>' : '') +
       '<details style="margin-top:8px"><summary class="mini" style="cursor:pointer">✎ Change monthly limit</summary>' + limitForm +
         '<p class="mini" style="text-align:center;margin:6px 0 0">Leave empty to use the total of your category budgets. To change how many days it has to last, tap ✎ Edit days.</p></details>' +
@@ -4843,7 +4851,7 @@
     if (!items.length) return;
     var io = revealBelow.io = new IntersectionObserver(function (ents) {
       ents.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("ft-in"); io.unobserve(en.target); } });
-    }, { rootMargin: "0px 0px -30px 0px", threshold: 0.04 });
+    }, { rootMargin: "0px 0px -20px 0px", threshold: 0 }); // build 105: any edge in view (a long list used to leave a blank gap first)
     items.forEach(function (e) { e.classList.add("ft-below"); io.observe(e); });
   }
   // Build 103: on a phone, swipe left/right on the page to move between the bottom-bar tabs.
