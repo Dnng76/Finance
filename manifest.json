@@ -9,5 +9,9 @@
   "theme_color": "#0b1120",
   "icons": [
     { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Log a spend", "short_name": "Spend", "description": "Add an expense", "url": "./?add=expense", "icons": [ { "src": "shortcut-spend.png", "sizes": "192x192", "type": "image/png" } ] },
+    { "name": "Log income", "short_name": "Income", "description": "Add money that came in", "url": "./?add=income", "icons": [ { "src": "shortcut-income.png", "sizes": "192x192", "type": "image/png" } ] }
   ]
 }
