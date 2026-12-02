@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 107</title>
+<title>Finance Tracker · build 108</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -786,7 +786,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 107 · each debt month asks only for its own share";
+  var VERSION = "build 108 · each debt month asks only for its own share";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -2168,6 +2168,9 @@
   // which of them are unpaid. Months from now on always count; months before now only once the debt is tracked.
   function debtWalk(d, upTo) {
     var cur = ymOfDate(new Date(today() + "T00:00:00")), from = debtTrackStart(d), lo = cur, i;
+    // Nothing says where an older regular debt starts (no first month, no ticks): count from last month, so an
+    // unticked last month still can't sit inside this month (build 108).
+    if (!from && num(d.payment) > 0) from = prevMonth(cur);
     for (i = 0; i < 24; i++) lo = prevMonth(lo);
     if (upTo > cur) from = from && from < cur ? from : cur;
     else if (!from || from >= upTo) from = "";
