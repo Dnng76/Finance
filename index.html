@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 106</title>
+<title>Finance Tracker · build 107</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -327,6 +327,17 @@
   .debt-rest-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); }
   .debt-rest-row > div { flex: 1; }
   .debt-rest-row .tool-btn { width: 36px; height: 36px; margin-left: 4px; }
+  .debt-overdue { margin: 14px 0 6px; padding: 12px 14px 4px; border-radius: 14px; border: 1px solid rgba(251,191,36,.5); background: rgba(251,191,36,.08); }
+  .debt-od-head, .debt-od-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .debt-od-head h2 { font-size: 15px; margin: 0; }
+  .debt-od-head strong, .debt-od-top > strong { white-space: nowrap; }
+  .debt-overdue > .mini { margin: 3px 0 4px; }
+  .debt-od-row { padding: 10px 0; border-top: 1px solid var(--border); }
+  .debt-od-top { margin-bottom: 8px; }
+  .debt-od-top > span { min-width: 0; overflow-wrap: anywhere; }
+  .debt-od-btns { display: flex; gap: 8px; }
+  .debt-od-btns .btn { flex: 1; }
+  .debt-od-more > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 10px 0; }
   @media (max-width: 380px) {
     .debt-summary { grid-template-columns: minmax(0,1fr); }
     .debt-summary > div { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
@@ -775,7 +786,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 106 · year in review, quick add, budget";
+  var VERSION = "build 107 · each debt month asks only for its own share";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -1128,7 +1139,8 @@
     var curYm = ymOfDate(now);
     // What's still due on debts this month — regular payments too, not only months with a custom plan.
     var plannedDebt = (state.debts || []).reduce(function (s, d) { return s + (num(d.remaining) > 0 ? debtMonthInfo(d, curYm).left : 0); }, 0);
-    if (!events.length && plannedDebt <= 0) return "";
+    var overdueDebt = money((state.debts || []).reduce(function (s, d) { return s + debtOverdue(d).owed; }, 0));
+    if (!events.length && plannedDebt <= 0 && overdueDebt <= 0) return "";
     var rows = events.map(function (e) {
       var whenTxt = e.days === 0 ? "today" : "in " + e.days + " day" + (e.days === 1 ? "" : "s");
       var amtTxt = e.amt == null ? '' : e.amt >= 0 ? '<span class="pos">+' + fmt(e.amt) + '</span>' : '<span class="neg">' + fmt(Math.abs(e.amt)) + '</span>';
@@ -1137,7 +1149,8 @@
         '<span style="display:flex;align-items:center;gap:11px"><span style="font-size:18px">' + e.icon + '</span><span><strong>' + esc(e.label) + '</strong><br><span class="mini">' + e.tag + ' · ' + whenTxt + '</span></span></span>' +
         '<span style="display:flex;align-items:center;gap:8px">' + amtTxt + del + '</span></div>';
     }).join("");
-    var debtLine = plannedDebt > 0 ? '<div class="row-between" style="padding:11px 0"><span style="display:flex;align-items:center;gap:11px"><span style="font-size:18px">💳</span><span><strong>Planned debt payments</strong><br><span class="mini">This month</span></span></span><span class="neg">' + fmt(plannedDebt) + '</span></div>' : '';
+    var debtLine = (plannedDebt > 0 ? '<div class="row-between" style="padding:11px 0"><span style="display:flex;align-items:center;gap:11px"><span style="font-size:18px">💳</span><span><strong>Planned debt payments</strong><br><span class="mini">This month</span></span></span><span class="neg">' + fmt(plannedDebt) + '</span></div>' : '') +
+      (overdueDebt > 0 ? '<div class="row-between" data-tab="debt" role="button" tabindex="0" style="padding:11px 0;cursor:pointer"><span style="display:flex;align-items:center;gap:11px"><span style="font-size:18px">⏰</span><span><strong>Debt still unpaid from before</strong><br><span class="mini">Not ticked as paid yet · tap to see</span></span></span><span class="neg">' + fmt(overdueDebt) + '</span></div>' : '');
     return '<div class="panel"><h3>🔔 Due Soon <span class="mini" style="font-weight:400">· next 14 days</span></h3>' + rows + debtLine + '</div>';
   }
 
@@ -1432,6 +1445,9 @@
       }
     });
 
+    // Build 107: debt months before now that were never ticked are still bills to pay (each month now only
+    // holds its own share, so they'd otherwise be missed).
+    (state.debts || []).forEach(function (d) { debt += debtOverdue(d).owed; });
     var monthCursor = new Date(now.getFullYear(), now.getMonth(), 1);
     var lastMonth = new Date(end.getFullYear(), end.getMonth(), 1);
     while (monthCursor <= lastMonth) {
@@ -2111,21 +2127,65 @@
   function validDebtMonth(ym) { return /^\d{4}-(0[1-9]|1[0-2])$/.test(ym || ""); }
   function selectedDebtMonth() { return validDebtMonth(pageDebt.month) ? pageDebt.month : ymOfDate(new Date()); }
   function debtPaymentMonth(p) { return validDebtMonth(p.month) ? p.month : (p.date || "").slice(0, 7); }
-  function debtMonthInfo(d, ym) {
+  // What is recorded and set for ONE month, without looking at any other month.
+  function debtMonthBase(d, ym) {
     var records = (Array.isArray(d.payments) ? d.payments : []).filter(function (p) { return debtPaymentMonth(p) === ym && (!p.kind || p.kind === "payment" || p.kind === "reversal"); });
     var paid = money(Math.max(0, records.reduce(function (s, p) { return s + (p.kind === "reversal" ? -1 : 1) * num(p.amount); }, 0)));
-    var stored = d.monthlyPlans && d.monthlyPlans[ym], legacy = d.plans && d.plans[ym], planned, note = (stored && stored.note) || (legacy && legacy.note) || "";
-    if (planHasAmt(stored)) { planned = num(stored.amount); note = stored.note || ""; }
+    var stored = d.monthlyPlans && d.monthlyPlans[ym], legacy = d.plans && d.plans[ym], fixed = null, note = (stored && stored.note) || (legacy && legacy.note) || "";
+    if (planHasAmt(stored)) { fixed = num(stored.amount); note = stored.note || ""; }
     else if (planHasAmt(legacy)) {
       // Older plans held unpaid amounts; only known older payments can be added back.
       var legacyPaid = records.reduce(function (s, p) { return s + (!p.kind && !p.month ? num(p.amount) : 0); }, 0);
-      planned = num(legacy.amount) + legacyPaid; note = legacy.note || "";
-    } else planned = d.startYm && ym < d.startYm ? 0 : Math.min(Math.max(0, num(d.payment)), Math.max(0, num(d.remaining)) + paid);
+      fixed = num(legacy.amount) + legacyPaid; note = legacy.note || "";
+    }
+    return { records: records, paid: paid, fixed: fixed, note: note };
+  }
+  // Build 107 (user, 2026-12-02: "when I pay my Nov debt the Dec amount goes down too"). A month's regular payment
+  // used to be capped by the WHOLE remaining balance, so near the end of a debt an unticked November and December
+  // both asked for the same money. Months are now filled in order: each month only gets what is left after the
+  // earlier months that are still unpaid, so ticking November no longer changes December.
+  // Earlier months only count from when the debt is tracked: its first payment month, its first tick or month
+  // amount, and never before the last time its balance was typed in by hand (that balance already covers them).
+  function debtTrackStart(d) {
+    var first = "";
+    function see(m) { if (validDebtMonth(m) && (!first || m < first)) first = m; }
+    (Array.isArray(d.payments) ? d.payments : []).forEach(function (p) { if (!p.kind || p.kind === "payment" || p.kind === "reversal") see(debtPaymentMonth(p)); });
+    [d.monthlyPlans, d.plans].forEach(function (o) { if (o) Object.keys(o).forEach(function (k) { if (planHasAmt(o[k])) see(k); }); });
+    see(d.startYm);
+    if (validDebtMonth(d.setYm) && (!first || first < d.setYm)) first = d.setYm;
+    return first;
+  }
+  function debtMonthFinish(d, ym, b, owed) {
+    var planned = b.fixed != null ? b.fixed : d.startYm && ym < d.startYm ? 0 :
+      Math.min(Math.max(0, num(d.payment)), Math.max(0, Math.max(0, num(d.remaining)) + b.paid - owed));
     planned = money(Math.max(0, planned));
-    var left = money(Math.max(0, planned - paid));
-    return { planned: planned, paid: paid, left: left, extra: money(Math.max(0, paid - planned)), note: note, records: records,
+    var paid = b.paid, left = money(Math.max(0, planned - paid));
+    return { planned: planned, paid: paid, left: left, extra: money(Math.max(0, paid - planned)), note: b.note, records: b.records,
       status: paid > 0 && left === 0 ? "paid" : paid > 0 ? "partial" : "unpaid",
       label: paid > 0 && left === 0 ? "Paid" : paid > 0 ? "Partly paid" : planned > 0 ? "No payment recorded" : "No payment due" };
+  }
+  // Go through the months before `upTo` in order. Returns what they still owe (never more than the balance) and
+  // which of them are unpaid. Months from now on always count; months before now only once the debt is tracked.
+  function debtWalk(d, upTo) {
+    var cur = ymOfDate(new Date(today() + "T00:00:00")), from = debtTrackStart(d), lo = cur, i;
+    for (i = 0; i < 24; i++) lo = prevMonth(lo);
+    if (upTo > cur) from = from && from < cur ? from : cur;
+    else if (!from || from >= upTo) from = "";
+    if (from && from < lo) from = lo;
+    var owed = 0, unpaid = [], rem = Math.max(0, num(d.remaining));
+    for (var m = from, g = 0; m && m < upTo && g < 400; m = nextMonth(m), g++) {
+      var info = debtMonthFinish(d, m, debtMonthBase(d, m), owed);
+      var due = money(Math.min(info.left, Math.max(0, rem - owed)));
+      if (due > 0) unpaid.push({ ym: m, due: due });
+      owed = money(owed + due);
+    }
+    return { owed: owed, unpaid: unpaid };
+  }
+  function debtMonthInfo(d, ym) { return debtMonthFinish(d, ym, debtMonthBase(d, ym), debtWalk(d, ym).owed); }
+  // Months before this one that were never ticked as paid. They are shown on their own, not mixed into this month.
+  function debtOverdue(d) {
+    if (!(num(d.remaining) > 0)) return { owed: 0, unpaid: [] };
+    return debtWalk(d, ymOfDate(new Date(today() + "T00:00:00")));
   }
   function setDebtMonthPlan(d, ym, amount, note) {
     if (!d.monthlyPlans) d.monthlyPlans = {};
@@ -2215,19 +2275,23 @@
     if (!fromYm || fromYm < cur) fromYm = cur;
     if (!toYm || toYm < fromYm) toYm = fromYm;
     var debts = (state.debts || []).filter(function (d) { return num(d.remaining) > 0; });
-    var bal = {}; debts.forEach(function (d) { bal[d.id] = num(d.remaining); });
+    // Build 107: money still owed for months before now (never ticked) is set aside, so this month only asks for
+    // its own share. It shows as `overdue` on this month and counts as paid by the end of it for "debt left".
+    var bal = {}, held = 0;
+    debts.forEach(function (d) { var o = debtOverdue(d).owed; held += o; bal[d.id] = Math.max(0, num(d.remaining) - o); });
+    held = money(held);
     var startLeft = null, months = [], ym = cur, guard = 0;
     while (ym <= toYm && guard < 240) {
       guard++;
-      if (ym === fromYm) startLeft = Object.keys(bal).reduce(function (s, k) { return s + bal[k]; }, 0);
+      if (ym === fromYm) startLeft = Object.keys(bal).reduce(function (s, k) { return s + bal[k]; }, 0) + (ym === cur ? held : 0);
       var rows = [], total = 0, planned = false;
       debts.forEach(function (d) {
         var b = bal[d.id];
         if (b <= 0.005) return;
-        var hasPlan = planHas(d, ym), info = debtMonthInfo(d, ym), plNote = info.note;
-        if (d.startYm && ym < d.startYm && !(hasPlan && info.planned > 0)) return;
+        var base = debtMonthBase(d, ym), hasPlan = base.fixed != null, plNote = base.note, fixedAmt = money(Math.max(0, num(base.fixed)));
+        if (d.startYm && ym < d.startYm && !(hasPlan && fixedAmt > 0)) return;
         var interest = b * (num(d.rate) / 100 / 12);
-        var want = hasPlan ? info.left : Math.max(0, num(d.payment) - info.paid);
+        var want = hasPlan ? money(Math.max(0, fixedAmt - base.paid)) : Math.max(0, num(d.payment) - base.paid);
         var pay = Math.min(want, b + interest);
         var after = Math.max(0, b + interest - pay);
         bal[d.id] = after;
@@ -2237,7 +2301,7 @@
         total += pay;
       });
       var left = Object.keys(bal).reduce(function (s, k) { return s + bal[k]; }, 0);
-      if (ym >= fromYm) months.push({ ym: ym, rows: rows, total: total, left: left, planned: planned });
+      if (ym >= fromYm) months.push({ ym: ym, rows: rows, total: total, left: left, planned: planned, overdue: ym === cur ? held : 0 });
       ym = nextMonth(ym);
     }
     return { months: months, from: fromYm, to: toYm, startLeft: startLeft == null ? 0 : startLeft };
@@ -2369,6 +2433,7 @@
       return '<tr>' +
         '<td style="white-space:nowrap"><strong style="font-size:15px">' + ymLabel(m.ym).toUpperCase() + '</strong>' +
           (isCur ? '<div class="mini" style="color:var(--accent)">this month · still to pay</div>' : '') +
+          (isCur && m.overdue > 0.005 ? '<div class="mini" style="color:var(--yellow)">+ ' + fmt(m.overdue) + ' unpaid from before</div>' : '') +
           (m === hardest && m.total > 0 && data.months.length > 1 ? '<div class="mini" style="color:var(--red)">⚠ hardest month</div>' : '') +
           (editing ? '<div class="mini" style="color:var(--accent);margin-top:4px">✎ editing…</div>' :
             '<div><button class="btn ghost sm" data-act="schedEdit" data-k="' + m.ym + '" style="margin-top:6px;padding:4px 10px">✎ edit</button></div>') + '</td>' +
@@ -2601,8 +2666,8 @@
   function pageDebt() {
     var cur = esc(state.currency || "$"), ym = selectedDebtMonth();
     var active = state.debts.filter(function (d) { return num(d.remaining) > 0; });
-    var shown = state.debts.filter(function (d) { return num(d.remaining) > 0 || debtMonthInfo(d, ym).records.length > 0; });
-    var cleared = state.debts.filter(function (d) { return !(num(d.remaining) > 0) && debtMonthInfo(d, ym).records.length === 0; });
+    var shown = state.debts.filter(function (d) { return num(d.remaining) > 0 || debtMonthBase(d, ym).records.length > 0; });
+    var cleared = state.debts.filter(function (d) { return !(num(d.remaining) > 0) && debtMonthBase(d, ym).records.length === 0; });
     var totalLeft = money(active.reduce(function (s, d) { return s + num(d.remaining); }, 0));
     var monthly = 0, paid = 0, left = 0, extra = 0;
     // Future months: take "still to pay" from the month-by-month simulation, so debts that will already be
@@ -2628,7 +2693,7 @@
       var curYm = ymOfDate(new Date(today() + "T00:00:00")), sched = debtScheduleData(curYm, ymAdd(curYm, 5));
       stripHtml = '<section class="debt-strip" aria-label="Monthly totals">' +
         sched.months.map(function (m) {
-          var paidM = money(state.debts.reduce(function (s, d) { return s + debtMonthInfo(d, m.ym).paid; }, 0));
+          var paidM = money(state.debts.reduce(function (s, d) { return s + debtMonthBase(d, m.ym).paid; }, 0));
           var due = money(m.total), total = money(paidM + due), sel = m.ym === ym;
           return '<button type="button" data-act="debtMonthPick" data-k="' + m.ym + '" style="flex:0 0 auto;min-width:118px;text-align:left;cursor:pointer;font:inherit;color:var(--text);padding:11px 13px;border-radius:14px;' +
             'background:' + (sel ? 'rgba(45,212,191,.14)' : 'var(--panel)') + ';border:1px solid ' + (sel ? 'var(--accent)' : 'var(--border)') + '">' +
@@ -2653,7 +2718,27 @@
           : '<option value="on"' + (state.debtLogTx !== false ? " selected" : "") + '>my balance</option>') +
         '<option value="off"' + (state.debtLogTx === false ? " selected" : "") + '>nowhere (don\'t change my balance)</option></select></label>' +
       '</section>';
+    // Build 107: months before this one that were never ticked get their own list here, so this month's numbers
+    // are only this month's — and nothing unpaid from last month is hidden.
     var summary = '';
+    if (ym === nowYm) {
+      var od = [];
+      active.forEach(function (d, i) { debtOverdue(d).unpaid.forEach(function (x) { od.push({ d: d, ym: x.ym, due: x.due, i: i }); }); });
+      od.sort(function (a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : a.i - b.i; });   // oldest month first
+      if (od.length) {
+        var odSum = money(od.reduce(function (s, x) { return s + x.due; }, 0)), odYms = {};
+        od.forEach(function (x) { odYms[x.ym] = 1; });
+        var oneMonth = Object.keys(odYms).length === 1;
+        var odRow = function (x) {
+          return '<div class="debt-od-row"><div class="debt-od-top"><span><strong>' + esc(x.d.creditor) + '</strong>' + (oneMonth ? '' : '<span class="mini"> · ' + esc(ymLabel(x.ym)) + '</span>') + '</span><strong class="neg">' + fmt(x.due) + '</strong></div>' +
+            '<div class="debt-od-btns"><button class="btn sm" data-act="debtOverduePay" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '" data-amt="' + x.due + '">✓ Paid</button>' +
+            '<button class="btn ghost sm" data-act="debtOverdueSkip" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '">Nothing due</button></div></div>';
+        };
+        summary = '<section class="debt-overdue" aria-label="Still unpaid from earlier months"><div class="debt-od-head"><h2>⏰ Still unpaid from ' + esc(oneMonth ? ymMonthName(od[0].ym) : 'earlier months') + '</h2><strong class="neg">' + fmt(odSum) + '</strong></div>' +
+          '<p class="mini">Not ticked as paid yet · not counted in ' + esc(ymMonthName(ym)) + '</p>' + od.slice(0, 3).map(odRow).join("") +
+          (od.length > 3 ? '<details class="debt-od-more"><summary>Show ' + (od.length - 3) + ' more</summary>' + od.slice(3).map(odRow).join("") + '</details>' : '') + '</section>';
+      }
+    }
     var addForm = pageDebt.adding ? '<section class="panel debt-add-form"><div class="row-between"><h3 style="margin:0">Add a debt</h3><button class="tool-btn" data-act="debtAddToggle" aria-label="Cancel adding debt" title="Cancel">&#215;</button></div>' +
         '<div class="form-row" style="margin-top:14px">' +
           '<label class="field"><span>Name</span><input id="d_creditor" placeholder="e.g. UOB credit card"/></label>' +
@@ -4809,7 +4894,8 @@
       var remaining = positiveAmount("d_remaining"); if (remaining === null) return;
       var payment = Number(val("d_payment")), rate = Number(val("d_rate"));
       if (!isFinite(payment) || payment < 0 || !isFinite(rate) || rate < 0) { toast("Monthly payment and interest must be zero or greater", "!"); return; }
-      state.debts.push({ id: uid(), creditor: c, total: money(Math.max(num(val("d_total")), remaining)), remaining: remaining, rate: rate, payment: money(payment), startYm: val("d_start") || "" });
+      // setYm: the balance was typed this month, so earlier months are already in it (build 107, debtTrackStart).
+      state.debts.push({ id: uid(), creditor: c, total: money(Math.max(num(val("d_total")), remaining)), remaining: remaining, rate: rate, payment: money(payment), startYm: val("d_start") || "", setYm: ymOfDate(new Date(today() + "T00:00:00")) });
       pageDebt.adding = false; save(); render(); toast("Debt added", "◍");
     },
     delDebt: function (e) { if (editDebtId === e.id) editDebtId = null; removeWithUndo(function () { return state.debts; }, e.id, "Debt"); },
@@ -4974,6 +5060,26 @@
       document.body.appendChild(holder);
       try { adjustDebtPayment(e.id, "dpf_tmp", selectedDebtMonth(), false); } finally { if (holder.parentNode) holder.parentNode.removeChild(holder); }
     },
+    // Build 107: the "Still unpaid from November" list. ✓ Paid records that month's payment, the same as ticking it
+    // on that month; "Nothing due" says that month needed nothing more (keeps what was paid, balance unchanged).
+    debtOverduePay: function (e) {
+      if (!validDebtMonth(e.k)) return;
+      var holder = document.createElement("input"); holder.id = "dpf_tmp"; holder.type = "hidden"; holder.value = String(num(e.amt));
+      document.body.appendChild(holder);
+      try { adjustDebtPayment(e.id, "dpf_tmp", e.k, false); } finally { if (holder.parentNode) holder.parentNode.removeChild(holder); }
+    },
+    debtOverdueSkip: function (e) {
+      var d = state.debts.filter(function (x) { return x.id === e.id; })[0]; if (!d || !validDebtMonth(e.k)) return;
+      var before = clone(d), b = debtMonthBase(d, e.k);
+      setDebtMonthPlan(d, e.k, b.paid, b.note);
+      var after = JSON.stringify(d);
+      save(); render();
+      toast(d.creditor + " · nothing due for " + ymLabel(e.k), "✓", "Undo", function () {
+        var index = -1; state.debts.forEach(function (x, i) { if (x.id === e.id) index = i; });
+        if (index < 0 || JSON.stringify(state.debts[index]) !== after) { toast("Debt has changed since then", "!"); return; }
+        state.debts[index] = before; save(); render(); toast("Undone", "↶");
+      });
+    },
     debtAddBack: function (e) { adjustDebtPayment(e.id, "dr_" + e.id, selectedDebtMonth(), true); },
     debtMonthPick: function (e) { if (validDebtMonth(e.k)) { pageDebt.month = e.k; pageDebt.editMonthId = null; render(); } },
     debtMonthPrev: function () { pageDebt.month = prevMonth(selectedDebtMonth()); pageDebt.editMonthId = null; render(); },
@@ -5001,6 +5107,7 @@
       var name = "";
       state.debts.forEach(function (d) {
         if (d.id === e.id) {
+          if (money(remaining) !== money(d.remaining)) d.setYm = ymOfDate(new Date(today() + "T00:00:00"));   // build 107
           d.creditor = val("ed_creditor") || d.creditor; d.remaining = money(remaining); d.rate = rate; d.payment = money(payment);
           d.total = val("ed_total") !== "" ? money(val("ed_total")) : d.remaining;
           if (d.total < d.remaining) d.total = d.remaining;
