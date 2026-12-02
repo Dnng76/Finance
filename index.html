@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 108</title>
+<title>Finance Tracker · build 109</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -321,8 +321,10 @@
   .debt-due strong { color: var(--text); font-size: 17px; }
   .debt-paybtn { width: 100%; min-height: 46px; font-size: 15px; }
   .debt-other > summary, .debt-card .debt-more > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 8px 0 2px; }
-  .debt-other .debt-pay-controls input { flex: 1 1 auto; flex-basis: auto; }
-  .debt-other .debt-pay-controls button { flex: 0 0 auto; }
+  /* Build 109: amount box and Record on one line, with a readable button (it wrapped under a full-width box). */
+  .debt-other .debt-pay-controls { flex-wrap: nowrap; }
+  .debt-other .debt-pay-controls input { flex: 1 1 0; width: auto; min-width: 0; }
+  .debt-other .debt-pay-controls button { flex: 0 0 auto; font-size: 14px; padding: 10px 18px; }
   .debt-done { color: var(--green); font-weight: 700; padding: 6px 0 2px; }
   .debt-rest-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); }
   .debt-rest-row > div { flex: 1; }
@@ -786,7 +788,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 108 · each debt month asks only for its own share";
+  var VERSION = "build 109 · type any amount for an unpaid month";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -2735,7 +2737,10 @@
         var odRow = function (x) {
           return '<div class="debt-od-row"><div class="debt-od-top"><span><strong>' + esc(x.d.creditor) + '</strong>' + (oneMonth ? '' : '<span class="mini"> · ' + esc(ymLabel(x.ym)) + '</span>') + '</span><strong class="neg">' + fmt(x.due) + '</strong></div>' +
             '<div class="debt-od-btns"><button class="btn sm" data-act="debtOverduePay" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '" data-amt="' + x.due + '">✓ Paid</button>' +
-            '<button class="btn ghost sm" data-act="debtOverdueSkip" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '">Nothing due</button></div></div>';
+            '<button class="btn ghost sm" data-act="debtOverdueSkip" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '">Nothing due</button></div>' +
+            // Build 109 (user: "add an option where I can still enter the amount"): pay part of it, or a different amount.
+            '<details class="debt-other"><summary>Paid a different amount?</summary><div class="debt-pay-controls"><input id="odp_' + esc(x.d.id) + '_' + x.ym + '" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" aria-label="Amount paid for ' + esc(x.d.creditor) + ' for ' + esc(ymMonthName(x.ym)) + '"/>' +
+            '<button class="btn" data-act="debtOverduePayAmt" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '">Record</button></div></details></div>';
         };
         summary = '<section class="debt-overdue" aria-label="Still unpaid from earlier months"><div class="debt-od-head"><h2>⏰ Still unpaid from ' + esc(oneMonth ? ymMonthName(od[0].ym) : 'earlier months') + '</h2><strong class="neg">' + fmt(odSum) + '</strong></div>' +
           '<p class="mini">Not ticked as paid yet · not counted in ' + esc(ymMonthName(ym)) + '</p>' + od.slice(0, 3).map(odRow).join("") +
@@ -5071,6 +5076,8 @@
       document.body.appendChild(holder);
       try { adjustDebtPayment(e.id, "dpf_tmp", e.k, false); } finally { if (holder.parentNode) holder.parentNode.removeChild(holder); }
     },
+    // Build 109: a typed amount for that month (part of it, or more). Whatever is still unpaid stays in the list.
+    debtOverduePayAmt: function (e) { if (validDebtMonth(e.k)) adjustDebtPayment(e.id, "odp_" + e.id + "_" + e.k, e.k, false); },
     debtOverdueSkip: function (e) {
       var d = state.debts.filter(function (x) { return x.id === e.id; })[0]; if (!d || !validDebtMonth(e.k)) return;
       var before = clone(d), b = debtMonthBase(d, e.k);
@@ -5855,6 +5862,8 @@
       pddShow();
     }
     root.querySelectorAll('.debt-pay input').forEach(function (input) { input.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); actions.payDebt({ id: input.id.slice(3) }); } }; });
+    // Enter in a "Still unpaid" amount box = tap its Record button (build 109).
+    root.querySelectorAll('.debt-od-row .debt-other input').forEach(function (input) { input.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); var b = input.parentNode.querySelector("button"); if (b) b.click(); } }; });
     // Transactions quick add: switch type / pick category without re-rendering (keeps what you've typed)
     root.querySelectorAll("[data-qtype]").forEach(function (b) {
       b.onclick = function () {
