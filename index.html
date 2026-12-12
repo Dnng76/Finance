@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 110</title>
+<title>Finance Tracker · build 111</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -162,7 +162,8 @@
 
   /* Centered modal (debt payoff prompt) */
   .modal-ov { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 22px; animation: toastIn .2s ease; }
-  .modal-card { background: var(--panel); border: 1px solid var(--border); border-radius: 22px; padding: 26px 24px; max-width: 380px; width: 100%; box-shadow: 0 24px 70px rgba(0,0,0,.5); animation: splashPop .35s cubic-bezier(.2,.9,.25,1.2); }
+  /* Build 111: a tall window scrolls, so Save can always be reached. */
+  .modal-card { max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--panel); border: 1px solid var(--border); border-radius: 22px; padding: 26px 24px; max-width: 380px; width: 100%; box-shadow: 0 24px 70px rgba(0,0,0,.5); animation: splashPop .35s cubic-bezier(.2,.9,.25,1.2); }
 
   /* Transactions: quick add + day-grouped list */
   .qa-type { display: inline-flex; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 3px; gap: 3px; }
@@ -788,7 +789,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 110 · changing a future month's amount works";
+  var VERSION = "build 111 · a new monthly payment reaches every month";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -5145,18 +5146,30 @@
       var remaining = Number(val("ed_remaining")), payment = Number(val("ed_payment")), rate = Number(val("ed_rate"));
       if (val("ed_remaining") === "" || !isFinite(remaining) || remaining < 0) { toast("Enter the remaining balance (0 if it's paid off)", "!"); return; }
       if (!isFinite(payment) || payment < 0 || !isFinite(rate) || rate < 0) { toast("Monthly payment and interest must be zero or greater", "!"); return; }
-      var name = "";
+      var name = "", extra = "", curM = ymOfDate(new Date(today() + "T00:00:00"));
       state.debts.forEach(function (d) {
         if (d.id === e.id) {
+          var payChanged = money(payment) !== money(d.payment);
           if (money(remaining) !== money(d.remaining)) d.setYm = ymOfDate(new Date(today() + "T00:00:00"));   // build 107
           d.creditor = val("ed_creditor") || d.creditor; d.remaining = money(remaining); d.rate = rate; d.payment = money(payment);
           d.total = val("ed_total") !== "" ? money(val("ed_total")) : d.remaining;
           if (d.total < d.remaining) d.total = d.remaining;
           if (el("ed_start")) d.startYm = val("ed_start") || "";
           name = d.creditor;
+          if (payChanged) {
+            // Build 111: months with their own amount kept ignoring a new monthly payment, so the edit looked lost.
+            var own = {};
+            [d.monthlyPlans, d.plans].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { if (validDebtMonth(k) && k >= curM && planHasAmt(o[k]) && debtMonthBase(d, k).paid <= 0 && debtMonthBase(d, k).fixed !== money(payment)) own[k] = 1; }); });
+            var keys = Object.keys(own).sort();
+            if (keys.length && confirm(keys.map(function (k) { return ymLabel(k) + " (" + fmt(debtMonthBase(d, k).fixed) + ")"; }).join(", ") + (keys.length === 1 ? " has its own amount." : " have their own amounts.") + "\n\nOK = use the new " + fmt(payment) + " a month there too.\nCancel = keep " + (keys.length === 1 ? "that amount." : "those amounts."))) {
+              keys.forEach(function (k) { if (d.monthlyPlans) delete d.monthlyPlans[k]; if (d.plans) delete d.plans[k]; });
+            }
+            var now = debtMonthInfo(d, curM);
+            if (debtMonthBase(d, curM).fixed == null && !(d.startYm && curM < d.startYm) && now.planned < num(d.payment) - 0.005) extra = " · " + ymMonthName(curM) + " is " + fmt(now.planned) + ", all that's left after earlier months";
+          }
         }
       });
-      editDebtId = null; schedEditYm = null; save(); render(); toast(name + " updated", "✎");
+      editDebtId = null; schedEditYm = null; save(); render(); toast(name + " updated" + extra, "✎");
     },
     addTx: function () {
       var amount = positiveAmount("t_amount"); if (amount === null) return;
