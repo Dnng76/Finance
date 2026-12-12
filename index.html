@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 109</title>
+<title>Finance Tracker · build 110</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -788,7 +788,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 109 · type any amount for an unpaid month";
+  var VERSION = "build 110 · changing a future month's amount works";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -2195,6 +2195,37 @@
   function setDebtMonthPlan(d, ym, amount, note) {
     if (!d.monthlyPlans) d.monthlyPlans = {};
     d.monthlyPlans[ym] = { amount: money(amount), note: note || "" };
+  }
+  // Build 110 (user: "I try to change January amount but it doesn't work"). A typed month amount was cut to what the
+  // debt will still have by then, while the app said "saved". Now it asks: raise the balance so the month is exactly
+  // that, or leave it as it was. Returns true if the amount was saved.
+  function saveDebtMonthAmount(d, ym, amount, note) {
+    var cur = ymOfDate(new Date(today() + "T00:00:00")), before = clone(d);
+    function simPay(m) {
+      var r = debtScheduleData(m, m).months[0], hit = r ? r.rows.filter(function (x) { return x.d === d; })[0] : null;
+      return hit ? money(hit.pay) : 0;
+    }
+    setDebtMonthPlan(d, ym, amount, note);
+    if (ym < cur) return true;
+    var paid = debtMonthBase(d, ym).paid, want = money(Math.max(0, num(amount) - paid)), can = simPay(ym), short = money(want - can);
+    if (short <= 0.005) return true;
+    if (!confirm(d.creditor + " will only have " + fmt(can) + " left to pay in " + ymLabel(ym, true) + ", not " + fmt(want) + ".\n\nOK = add " + fmt(short) + " to this debt, so " + ymMonthName(ym) + " is " + fmt(amount) + ".\nCancel = leave it as it was.")) {
+      Object.keys(d).forEach(function (k) { delete d[k]; }); Object.assign(d, before);
+      return false;
+    }
+    // Hold the earlier months at what they show now, or they would take the added money first.
+    var pin = {}, m = debtTrackStart(d), steps = 0, g;
+    if (!m || m >= cur) m = num(d.payment) > 0 ? prevMonth(cur) : cur;
+    for (g = 0; m < ym && g < 300; m = nextMonth(m), g++) {
+      if (debtMonthBase(d, m).fixed != null || (d.startYm && m < d.startYm)) continue;
+      var shown = m < cur ? debtMonthInfo(d, m).planned : money(debtMonthBase(d, m).paid + simPay(m));
+      if (shown < num(d.payment) - 0.005) pin[m] = shown;
+    }
+    Object.keys(pin).forEach(function (k) { setDebtMonthPlan(d, k, pin[k], debtMonthBase(d, k).note); });
+    for (m = cur; m <= ym && steps < 300; m = nextMonth(m)) steps++;
+    d.remaining = money(num(d.remaining) + short / Math.pow(1 + num(d.rate) / 1200, steps));
+    if (num(d.total) < d.remaining) d.total = d.remaining;
+    return true;
   }
   // Debt payments come out of your money too (user, 2026-10-27): each one is logged as a "Debt" expense so the
   // balance and Safe to Spend stay true. state.debtLogTx === false turns it off; state.debtAccount picks the account.
@@ -4924,8 +4955,7 @@
         if (v < 0) v = 0;
         if (Math.abs(v - shown) < 0.005) return;   // untouched — leave it exactly as it was
         var info = debtMonthInfo(d, ym);
-        setDebtMonthPlan(d, ym, v + info.paid, info.note);
-        changed++;
+        if (saveDebtMonthAmount(d, ym, money(v + info.paid), info.note)) changed++;
       });
       schedEditYm = null; save(); render();
       toast(changed ? ymLabel(ym, true) + " updated" : "No changes made", "✎");
@@ -5100,8 +5130,9 @@
       var amount = Number(val("dmp_amount"));
       if (val("dmp_amount") === "" || !isFinite(amount) || amount < 0) { toast("Enter a planned payment of zero or greater", "!"); return; }
       var d = state.debts.filter(function (x) { return x.id === e.id; })[0]; if (!d) return;
-      setDebtMonthPlan(d, selectedDebtMonth(), amount, val("dmp_note"));
-      pageDebt.editMonthId = null; save(); render(); toast("Month payment saved", "✓");
+      var mk = selectedDebtMonth(), ok = saveDebtMonthAmount(d, mk, amount, val("dmp_note"));
+      pageDebt.editMonthId = null; save(); render();
+      toast(ok ? d.creditor + " · " + ymLabel(mk) + " set to " + fmt(amount) : "Not changed", ok ? "✓" : "!");
     },
     debtView: function (e) { pageDebt.view = e.k || "debts"; editDebtId = null; schedEditYm = null; render(); },
     debtAddToggle: function () { pageDebt.adding = !pageDebt.adding; render(); if (pageDebt.adding) setTimeout(function () { if (el("d_creditor")) el("d_creditor").focus(); }, 30); },
