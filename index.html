@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 113</title>
+<title>Finance Tracker · build 114</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -793,6 +793,110 @@
   html.motion-calm .yr-slide::before, html.motion-calm .yr-banner::after, html.motion-calm .panel.yr-promo::after { animation: none; }
   html.motion-calm .yr-slide.on .yr-in > .yr-big, html.motion-calm .yr-slide.on .yr-in > .yr-huge, html.motion-calm .yr-slide.on .yr-badges span { animation-name: yrup; }
   html.motion-calm .yr-slide.on .yr-in > .yr-wave { animation: yrup .55s cubic-bezier(.2,.8,.2,1) both; }
+  /* ===== Build 114: look & feel (user: "see if the app can look nicer and cooler") =====
+     Soft rounded cards instead of flat lines, a slow glow behind the page, a greeting, tinted icons, shiny bars.
+     Same numbers, same order. Motion only in Full (Settings → Animations); Calm/Off keep it still. */
+  :root { --sf: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.022)); --sf-line: rgba(255,255,255,.08); --sf-shadow: 0 10px 28px rgba(0,0,0,.22); }
+  body.light { --sf: linear-gradient(180deg, #ffffff, #fbfdff); --sf-line: rgba(15,23,42,.09); --sf-shadow: 0 6px 18px rgba(15,23,42,.07); }
+
+  /* Aurora glow behind the page */
+  body::before { content: ""; position: fixed; z-index: -1; pointer-events: none; left: -25vw; right: -25vw; top: -22vh; height: 92vh;
+    background: radial-gradient(40% 50% at 22% 30%, rgba(45,212,191,.17), transparent 70%),
+                radial-gradient(36% 44% at 80% 20%, rgba(56,189,248,.14), transparent 70%),
+                radial-gradient(34% 40% at 55% 68%, rgba(167,139,250,.10), transparent 72%); }
+  body.light::before { opacity: .55; }
+  html:not(.motion-calm):not(.motion-off) body::before { animation: ftaurora 24s ease-in-out infinite alternate; }
+  @keyframes ftaurora { from { transform: translate3d(-3vw, 0, 0) scale(1); } to { transform: translate3d(4vw, 4vh, 0) scale(1.1); } }
+
+  input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+  /* Soft cards */
+  .panel { background: var(--sf); border: 1px solid var(--sf-line); border-radius: 20px; padding: 18px 16px; margin-bottom: 14px; box-shadow: var(--sf-shadow); }
+  .dashboard-detail, .debt-extra { background: var(--sf); border: 1px solid var(--sf-line); border-radius: 20px; padding: 2px 16px; margin: 0 0 14px; box-shadow: var(--sf-shadow); }
+  .dashboard-detail > summary, .debt-extra > summary { padding: 14px 0; }
+  .dashboard-detail[open] > summary, .debt-extra[open] > summary { padding-bottom: 6px; }
+  .dashboard-detail[open], .debt-extra[open] { padding-bottom: 14px; }
+  details.panel { padding: 2px 16px; }
+  details.panel > summary { padding: 14px 0; cursor: pointer; }
+  details.panel[open] { padding-bottom: 16px; }
+  .prog-tiles .ring-arc { filter: drop-shadow(0 0 5px rgba(45,212,191,.35)); }
+  .panel .panel, .dashboard-detail .panel, .debt-extra .panel, .goal .panel { background: none; border: 0; border-top: 1px solid var(--sf-line); border-radius: 0; box-shadow: none; padding: 16px 0 6px; margin: 0; }
+  .card, .card:hover { background: var(--sf); border: 1px solid var(--sf-line); border-radius: 18px; box-shadow: var(--sf-shadow); }
+  .goal { background: var(--sf); border: 1px solid var(--sf-line); border-radius: 18px; box-shadow: var(--sf-shadow); }
+  .month-summary { background: var(--sf); border: 1px solid var(--sf-line); border-radius: 20px; padding: 16px; margin: 0 0 14px; box-shadow: var(--sf-shadow); }
+  .month-summary .month-stats { gap: 8px; }
+  .countdowns { gap: 14px; margin-bottom: 14px; }
+  .countdowns .countdown { margin-bottom: 0; }
+
+  /* Hero cards (the summary cards at the top of each page): each gets its own colour glow */
+  .main > .cards > .card, .main > .cards > .card:hover { position: relative; overflow: hidden; border-radius: 20px; border-color: rgba(45,212,191,.30);
+    background: linear-gradient(150deg, rgba(45,212,191,.22), rgba(56,189,248,.08) 55%, rgba(255,255,255,.02)); box-shadow: 0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.10); }
+  .main > .cards > .card:nth-child(4n+2) { border-color: rgba(56,189,248,.28); background: linear-gradient(150deg, rgba(56,189,248,.18), rgba(167,139,250,.08) 55%, rgba(255,255,255,.02)); }
+  .main > .cards > .card:nth-child(4n+3) { border-color: rgba(167,139,250,.28); background: linear-gradient(150deg, rgba(167,139,250,.18), rgba(236,72,153,.06) 55%, rgba(255,255,255,.02)); }
+  .main > .cards > .card:nth-child(4n+4) { border-color: rgba(251,191,36,.26); background: linear-gradient(150deg, rgba(251,191,36,.16), rgba(248,113,113,.06) 55%, rgba(255,255,255,.02)); }
+  .main > .cards > .card::before { content: ""; position: absolute; width: 160px; height: 160px; right: -60px; top: -76px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,.14), transparent); pointer-events: none; }
+  .main > .cards > .card .value.pos { text-shadow: 0 0 22px rgba(52,211,153,.28); }
+  body.light .main > .cards > .card, body.light .main > .cards > .card:hover { background: linear-gradient(150deg, #ccfbf1, #e0f2fe 65%, #ffffff); border-color: rgba(13,148,136,.25); box-shadow: 0 8px 22px rgba(15,23,42,.08); }
+  body.light .main > .cards > .card:nth-child(4n+2) { background: linear-gradient(150deg, #e0f2fe, #ede9fe 65%, #ffffff); border-color: rgba(2,132,199,.22); }
+  body.light .main > .cards > .card:nth-child(4n+3) { background: linear-gradient(150deg, #ede9fe, #fce7f3 65%, #ffffff); border-color: rgba(124,58,237,.2); }
+  body.light .main > .cards > .card:nth-child(4n+4) { background: linear-gradient(150deg, #fef3c7, #fee2e2 65%, #ffffff); border-color: rgba(217,119,6,.22); }
+  body.light .main > .cards > .card .value.pos { text-shadow: none; }
+
+  /* Left to spend + countdown numbers in a gradient */
+  .panel.spend-panel { position: relative; overflow: hidden; background: radial-gradient(110% 80% at 50% -8%, rgba(45,212,191,.18), transparent 62%), var(--sf); border-color: rgba(45,212,191,.24); }
+  body.light .panel.spend-panel { background: radial-gradient(110% 80% at 50% -8%, rgba(13,148,136,.12), transparent 62%), #ffffff; }
+  .spend-amount.pos, .cd-row .cd-big { background: linear-gradient(95deg, #6ee7b7, #2dd4bf 45%, #38bdf8); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .cd-row .cd-big.pay { background-image: linear-gradient(95deg, #a7f3d0, #34d399 50%, #2dd4bf); }
+  body.light .spend-amount.pos, body.light .cd-row .cd-big { background-image: linear-gradient(95deg, #059669, #0d9488 50%, #0284c7); }
+  body.light .cd-row .cd-big.pay { background-image: linear-gradient(95deg, #16a34a, #059669 60%, #0d9488); }
+
+  /* Page titles: soft gradient; the Dashboard says hello and waves */
+  .main .page-title:not(.hello), .main .page-title.hello .pt { background: linear-gradient(100deg, var(--text) 35%, #99f6e4 78%, #7dd3fc); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  body.light .main .page-title:not(.hello), body.light .main .page-title.hello .pt { background-image: linear-gradient(100deg, #0f172a 40%, #0f766e 80%, #0369a1); }
+  .page-title .wave { display: inline-block; transform-origin: 70% 80%; }
+  html:not(.motion-calm):not(.motion-off) .app.page-enter .page-title .wave { animation: ftwave 1.25s ease-in-out .35s 1; } /* ends before .page-enter is removed (1.7s) */
+  @keyframes ftwave { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-8deg); } 45% { transform: rotate(14deg); } 60% { transform: rotate(-4deg); } 75% { transform: rotate(10deg); } }
+
+  /* Progress bars: lighter track and a slow shine */
+  .progress { background: rgba(255,255,255,.07); }
+  body.light .progress { background: rgba(15,23,42,.08); }
+  .progress > div { position: relative; overflow: hidden; }
+  html:not(.motion-calm):not(.motion-off) .progress > div::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.38), transparent); transform: translateX(-120%); animation: ftshine 4.2s ease-in-out 1s infinite; pointer-events: none; }
+  @keyframes ftshine { 0% { transform: translateX(-120%); } 42%, 100% { transform: translateX(270%); } }
+
+  /* Category icons: tinted tiles in dark mode (the light pastel squares glared) */
+  body:not(.light) .tx-ico, body:not(.light) .bgt-tico { background: color-mix(in srgb, var(--ic, #64748b) 24%, #141b20) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic, #64748b) 42%, transparent); }
+
+  /* Transactions: each day is one rounded group (the list's own box is see-through, so cards aren't inside cards) */
+  .panel.tx-list { background: none; border: 0; box-shadow: none; padding: 2px 0 0; }
+  .qa-top { flex-wrap: wrap; row-gap: 10px; column-gap: 8px; }
+  .qa-top #t_date { flex: 0 0 auto; width: 126px; min-width: 0; margin-left: auto; padding-left: 9px; padding-right: 9px; }
+  @media (max-width: 760px) { .qa-type button { padding: 8px 10px; } }
+  .tx-day { background: var(--sf); border: 1px solid var(--sf-line); border-radius: 18px; padding: 10px 12px 2px; margin-top: 12px; box-shadow: var(--sf-shadow); }
+  .tx-dayhead { padding: 2px 2px 8px; border-bottom-color: var(--sf-line); }
+  .tx-day .tx-row { padding: 10px 0; border-bottom-color: var(--sf-line); }
+  .tx-day .tx-row:last-child { border-bottom: 0; }
+
+  /* Debt page: total as a hero card, each debt as a card */
+  .debt-total { position: relative; overflow: hidden; padding: 18px 18px 16px; margin-bottom: 14px; border: 1px solid rgba(248,113,113,.26); border-radius: 22px; background: linear-gradient(150deg, rgba(248,113,113,.16), rgba(167,139,250,.08) 60%, rgba(255,255,255,.02)); box-shadow: var(--sf-shadow); }
+  .debt-total .value { font-size: clamp(36px, 12vw, 52px); }
+  .debt-total .value.long-amount { font-size: clamp(30px, 9.5vw, 40px); }
+  body.light .debt-total { background: linear-gradient(150deg, #fee2e2, #ede9fe 65%, #ffffff); border-color: rgba(220,38,38,.2); }
+  .debt-card { background: var(--sf); border: 1px solid var(--sf-line); border-radius: 18px; padding: 14px 14px 4px; margin-bottom: 12px; box-shadow: var(--sf-shadow); }
+  .debt-paid-head { margin-top: 18px; margin-bottom: 10px; }
+  .debt-card .debt-done > span { font-size: 15px; }
+  .debt-mhead { border-bottom: 0; padding-bottom: 6px; }
+
+  /* Phone bars: tab bar pill + glowing hairline under the top bar */
+  @media (max-width: 760px) {
+    .main { padding-left: 12px; padding-right: 12px; }
+    .botnav { border-top: 1px solid var(--sf-line); box-shadow: 0 -12px 30px rgba(0,0,0,.22); }
+    .botnav button { padding-top: 3px; padding-bottom: 3px; }
+    .botnav button .ico { display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; transition: background .25s ease, box-shadow .25s ease; }
+    .botnav button.active .ico { background: linear-gradient(135deg, rgba(45,212,191,.24), rgba(56,189,248,.14)); box-shadow: inset 0 0 0 1px rgba(45,212,191,.28), 0 4px 14px rgba(45,212,191,.18); }
+    body.light .botnav button.active .ico { background: linear-gradient(135deg, rgba(13,148,136,.16), rgba(2,132,199,.10)); box-shadow: inset 0 0 0 1px rgba(13,148,136,.25); }
+    .sidebar { border-bottom-color: transparent; }
+    .sidebar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(45,212,191,.55) 30%, rgba(56,189,248,.55) 70%, transparent); }
+  }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
@@ -805,7 +909,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 113 · clearer Debt page";
+  var VERSION = "build 114 · nicer look";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -1852,7 +1956,8 @@
     var balSub = (t.usingAccounts ? "In your " + state.accounts.length + " account" + (state.accounts.length === 1 ? "" : "s") : "Cash you have now") +
       (pageDashboard.balEdit ? "" : ' <span class="card-go">✎ Edit balance</span>');
     var safeSub = "Balance − " + fmt(safeInfo.commitments) + " bills due " + (safeInfo.usesPayday ? "before payday" : "in 30 days");
-    return '<h1 class="page-title">Dashboard</h1><p class="page-sub">' + esc(ymLabel(ymOfDate(new Date()), true)) +
+    // Build 114: a greeting and today's date instead of "Dashboard" (the tab bar already says where you are).
+    return '<h1 class="page-title hello"><span class="pt">' + helloText() + '</span> <span class="wave" aria-hidden="true">👋</span></h1><p class="page-sub">' + esc(new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })) +
       ' <span class="ver-tag" title="' + esc(VERSION) + '">' + esc((VERSION.match(/build \d+/) || [VERSION])[0]) + '</span></p>' +
       overBudgetAlert() + backupNudge() + monthWrapPanel() + yearReviewCard() +
       '<div class="cards dashboard-cards">' +
@@ -1873,6 +1978,7 @@
       '<div class="panel"><h3>Net Worth Composition</h3>' + compHtml + '</div></details>' + dashboardSetup;
   }
 
+  function helloText() { var h = new Date().getHours(); return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }
   function card(label, value, sub, cls, icon, iconBg, barPct) {
     var ic = icon ? '<span class="cicon" style="background:' + (iconBg || "rgba(45,212,191,.16)") + '">' + icon + '</span>' : '';
     var bar = (barPct != null) ? '<div class="progress" style="margin-top:12px;height:7px"><div style="width:' + Math.max(0, Math.min(100, barPct)) + '%"></div></div><div class="mini" style="margin-top:5px">' + Math.max(0, barPct).toFixed(0) + '% of target</div>' : '';
@@ -3095,7 +3201,7 @@
         '<p class="mini" style="margin:0">Set one number and this shows how much you have left and how many days it has to last.</p>' + limitForm + '</div>';
     }
     var over = s.left < 0, pct = s.limit > 0 ? Math.min(100, s.spent / s.limit * 100) : 100;
-    return '<div class="panel" style="padding:20px 18px;' + (over ? "border-color:rgba(248,113,113,.5)" : "") + '">' +
+    return '<div class="panel spend-panel" style="padding:20px 18px;' + (over ? "border-color:rgba(248,113,113,.5)" : "") + '">' +
       '<div class="spend-columns">' +
         '<div><div class="mini" style="font-weight:700">' + (over ? "OVER BUDGET BY" : "LEFT TO SPEND") + '</div>' +
           '<div class="spend-amount ' + (over ? "neg" : "pos") + '">' + fmt(Math.abs(s.left)) + '</div>' +
@@ -3174,8 +3280,8 @@
     var more = (hasAcc ? '<label class="field"><span>Account' + (state.accountMode ? " (required)" : "") + '</span><select id="t_account">' + accountOptions("", state.accountMode) + '</select></label>' : '') +
       (hasBud ? '<label class="field"><span>Budget</span><select id="t_budget">' + budgetOptions("") + '</select></label>' : '');
     var quick = '<div class="panel">' +
-      '<div class="row-between"><div class="qa-type"><button type="button" data-qtype="expense"' + (qType === "expense" ? ' class="on"' : '') + '>− Expense</button><button type="button" data-qtype="income"' + (qType === "income" ? ' class="on"' : '') + '>+ Income</button></div>' +
-        '<input id="t_date" type="date" value="' + today() + '" style="width:auto;min-width:0;flex:0 1 auto"/></div>' +
+      '<div class="row-between qa-top"><div class="qa-type"><button type="button" data-qtype="expense"' + (qType === "expense" ? ' class="on"' : '') + '>− Expense</button><button type="button" data-qtype="income"' + (qType === "income" ? ' class="on"' : '') + '>+ Income</button></div>' +
+        '<input id="t_date" type="date" value="' + today() + '"/></div>' +
       '<input type="hidden" id="t_type" value="' + qType + '"/><input type="hidden" id="t_cat" value="' + selCat + '"/>' +
       '<div class="qa-amt"><span>' + esc(cur) + '</span><input id="t_amount" type="number" inputmode="decimal" step="0.01" placeholder="0.00" autocomplete="off"/></div>' +
       chips(EXPENSE_CATS, "expense") + chips(INCOME_CATS, "income") +
@@ -3212,7 +3318,7 @@
         var cat = t.category || "Other", hasNote = !!t.note && String(t.note).trim().toLowerCase() !== cat.toLowerCase();
         var accN = (t.account && accountName(t.account)) ? accountName(t.account) : "";
         var sub = (hasNote ? esc(cat) : "") + (accN ? (hasNote ? ' · ' : '') + esc(accN) : '');
-        return '<div class="tx-row" data-rowid="' + esc(t.id) + '"><span class="tx-ico" style="background:' + m.bg + '">' + m.e + '</span>' +
+        return '<div class="tx-row" data-rowid="' + esc(t.id) + '"><span class="tx-ico" style="background:' + m.bg + ';--ic:' + m.ic + '">' + m.e + '</span>' +
           '<div class="tx-main"><div class="tx-title">' + esc(hasNote ? t.note : cat) + '</div>' + (sub ? '<div class="mini">' + sub + '</div>' : '') + '</div>' +
           '<div class="tx-amt ' + (inc ? "pos" : "neg") + '">' + (inc ? "+" : "−") + fmt(t.amount) + '</div>' +
           '<span class="tx-acts"><button class="icon-btn" data-act="editTx" data-id="' + t.id + '" title="Edit">✎</button><button class="icon-btn" data-act="delTx" data-id="' + t.id + '" title="Delete">✕</button></span></div>';
@@ -3228,7 +3334,7 @@
         '<input id="tx_from" type="date" style="width:150px" value="' + esc(fromD) + '"/><span class="mini">to</span><input id="tx_to" type="date" style="width:150px" value="' + esc(toD) + '"/>' +
         '<button class="btn sm" data-act="txFilter">Search</button><button class="btn ghost sm" data-act="txClear">Clear</button>' +
       '</div></details>';
-    var listPanel = '<div class="panel">' + filterBox +
+    var listPanel = '<div class="panel tx-list">' + filterBox +
       (filtering ? '<div class="hint" style="margin:8px 0 0">Showing filtered results from all months · <button class="btn ghost sm" data-act="txClear">Clear filter</button></div>' : '') +
       (list || empty) + '</div>';
 
@@ -4146,7 +4252,7 @@
       // Whole numbers, but never so rounded that "over" looks like "exactly on" (S$420.30 of S$420 → 101%).
       var spTxt = ov && Math.round(sp) <= Math.round(lim) ? fmt(sp) : fmt0(sp);
       var pctN = ov ? Math.max(101, Math.round(pct)) : sp < lim ? Math.min(99, Math.round(pct)) : 100;
-      var head = '<div class="bgt-tname"><span class="bgt-tico" style="background:' + m.bg + '">' + m.e + '</span><span>' + esc(c) + '</span></div>';
+      var head = '<div class="bgt-tname"><span class="bgt-tico" style="background:' + m.bg + ';--ic:' + m.ic + '">' + m.e + '</span><span>' + esc(c) + '</span></div>';
       if (editing === c) return '<div class="bgt-tile bgt-edit" data-noswipe style="--i:' + (n++) + '">' + head + amtBox(lim, "Monthly limit for " + c) +
         '<div class="bgt-editbtns"><button type="button" class="btn sm" data-act="setBudget" data-c="' + esc(c) + '">Save</button><button type="button" class="btn ghost sm" data-act="bgCancel">Cancel</button></div>' +
         '<p class="mini">' + fmt0(sp) + ' spent in ' + esc(monthShort(ym)) + '</p>' +
