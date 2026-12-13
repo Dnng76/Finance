@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 112</title>
+<title>Finance Tracker · build 113</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -151,9 +151,10 @@
   @keyframes splashSpin { to { transform: rotate(360deg); } }
 
   /* Toasts */
-  #ftToasts { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 90000; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-bottom: calc(22px + env(safe-area-inset-bottom)); pointer-events: none; }
+  /* Build 113: full width (left:50% squeezed long messages into tall bubbles over the buttons on phones). */
+  #ftToasts { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90000; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px calc(22px + env(safe-area-inset-bottom)); pointer-events: none; }
   @media (max-width: 760px) { #ftToasts { padding-bottom: calc(98px + env(safe-area-inset-bottom)); } }
-  .ftToast { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 11px 16px 11px 20px; font-size: 14px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; align-items: center; gap: 9px; animation: toastIn .3s cubic-bezier(.2,.9,.25,1.2); max-width: 90vw; pointer-events: auto; }
+  .ftToast { line-height: 1.35; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 16px; padding: 11px 16px 11px 20px; font-size: 14px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; align-items: center; gap: 9px; animation: toastIn .3s cubic-bezier(.2,.9,.25,1.2); max-width: min(560px, 100%); pointer-events: auto; }
   .ftToast .undo-btn { border: 0; border-left: 1px solid var(--border); background: transparent; color: var(--accent); font: inherit; padding: 2px 4px 2px 12px; margin-left: 4px; cursor: pointer; }
   .ftToast.out { animation: toastOut .3s ease forwards; }
   .ftToast .tdot { color: var(--accent); font-size: 16px; }
@@ -312,8 +313,9 @@
   .debt-mhead .month-picker input { flex: 1; width: 0; min-height: 44px; padding: 6px 12px; font-size: 17px; font-weight: 600; }
   .debt-mhead .tool-btn { width: 40px; height: 40px; flex-shrink: 0; }
   .pay-log { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(52,211,153,.10); border: 1px solid rgba(52,211,153,.35); font-size: 14px; font-weight: 600; }
-  .debt-payfrom { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted); }
-  .debt-payfrom select { width: auto; max-width: 100%; padding: 8px 10px; font-size: 14px; }
+  .debt-payfrom { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .debt-payfrom > span { flex: 0 0 auto; white-space: nowrap; }
+  .debt-payfrom select { flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; padding: 8px 10px; font-size: 14px; text-overflow: ellipsis; }
   .debt-mline { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0 8px; font-size: 15px; }
   .debt-card { padding: 16px 0; border-bottom: 1px solid var(--border); }
   .debt-card h2 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
@@ -329,7 +331,19 @@
   .debt-done { color: var(--green); font-weight: 700; padding: 6px 0 2px; }
   .debt-done, .debt-partly { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .debt-partly { margin: 0 0 8px; }
-  .debt-unpay { flex: 0 0 auto; font-weight: 600; }  .debt-rest-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .debt-unpay { flex: 0 0 auto; font-weight: 600; }
+  .debt-partly > span, .debt-done > span { min-width: 0; }
+  /* Build 113: "Marked paid today" rows in the unpaid box, the green all-paid box, and the paid group heading. */
+  .debt-od-done, .debt-od-part { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .debt-od-done { padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
+  .debt-od-done > span, .debt-od-part > span { min-width: 0; overflow-wrap: anywhere; }
+  .debt-od-part { margin: -2px 0 8px; }
+  .debt-od-donehead { margin-top: 6px; padding: 10px 0 2px; border-top: 1px solid var(--border); font-weight: 700; }
+  .debt-od-donehead + .debt-od-done { border-top: 0; }
+  .debt-overdue.is-clear { border-color: rgba(52,211,153,.45); background: rgba(52,211,153,.07); }
+  .debt-paid-head { font-size: 14px; margin: 20px 0 0; color: var(--green); }
+  .od-note { color: var(--yellow); }
+  .debt-rest-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); }
   .debt-rest-row > div { flex: 1; }
   .debt-rest-row .tool-btn { width: 36px; height: 36px; margin-left: 4px; }
   .debt-overdue { margin: 14px 0 6px; padding: 12px 14px 4px; border-radius: 14px; border: 1px solid rgba(251,191,36,.5); background: rgba(251,191,36,.08); }
@@ -791,7 +805,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 112 · Unpaid button on debts";
+  var VERSION = "build 113 · clearer Debt page";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -2261,7 +2275,11 @@
       });
     };
   }
+  // Build 113: paid cards now move below the ones still to pay, so a quick double tap could land on the next card.
+  // Ignore a second paid/unpaid tap within 0.7s.
+  function debtTapOK() { var now = Date.now(); if (debtTapOK.at && now - debtTapOK.at < 700) return false; debtTapOK.at = now; return true; }
   function adjustDebtPayment(id, inputId, ym, reverse) {
+    if (!debtTapOK()) return;
     if (!validDebtMonth(ym)) { toast("Choose a valid payment month", "!"); return; }
     var amount = positiveAmount(inputId); if (amount === null) return;
     var d = state.debts.filter(function (x) { return x.id === id; })[0]; if (!d) return;
@@ -2278,7 +2296,7 @@
     save(); render();
     toast((reverse ? "Marked unpaid " : "Paid ") + fmt(amount) + " · " + ymLabel(ym) + " · " + fmt(d.remaining) + " debt left" + (from ? (reverse ? " · back to " : " · from ") + from : ""), "✓", "Undo", function () {
       var index = -1; state.debts.forEach(function (x, i) { if (x.id === id) index = i; });
-      if (index < 0 || JSON.stringify(state.debts[index]) !== after) { toast("Debt has changed since that entry. Use Add back to make a correction.", "!"); return; }
+      if (index < 0 || JSON.stringify(state.debts[index]) !== after) { toast("Debt has changed since then. Use ↶ Unpaid on the debt to fix it.", "!"); return; }
       state.debts[index] = clone(before); undoCash(); save(); render(); toast("Entry undone", "↶");
     });
   }
@@ -2738,7 +2756,7 @@
             'background:' + (sel ? 'rgba(45,212,191,.14)' : 'var(--panel)') + ';border:1px solid ' + (sel ? 'var(--accent)' : 'var(--border)') + '">' +
             '<div class="mini" style="font-weight:700;letter-spacing:.3px">' + esc(ymLabel(m.ym)).toUpperCase() + '</div>' +
             '<div style="font-size:19px;font-weight:800;letter-spacing:-.5px;margin-top:2px">' + fmt(total) + '</div>' +
-            '<div class="mini" style="margin-top:2px">' + (total <= 0 ? 'nothing due' : due <= 0 ? '<span class="pos">✓ all paid</span>' : '<span class="neg">' + fmt(due) + '</span> left') + '</div></button>';
+            '<div class="mini" style="margin-top:2px">' + (total <= 0 ? 'nothing due' : due <= 0 ? '<span class="pos">✓ all paid</span>' : '<span class="neg">' + fmt(due) + '</span> to pay') + '</div></button>';
         }).join("") + '</section>';
     }
     // One compact header for the selected month (the strip above already shows each month's total).
@@ -2748,11 +2766,11 @@
         '<button class="tool-btn" data-act="debtMonthPrev" title="Previous month" aria-label="Previous debt month">&#8249;</button><input id="debt_month" type="month" aria-label="Debt payment month" value="' + ym + '"/>' +
         '<button class="tool-btn" data-act="debtMonthNext" title="Next month" aria-label="Next debt month">&#8250;</button></div></div>' +
       (monthly > 0 || paid > 0 ? '<div class="debt-mline"><span>Paid <strong class="pos">' + fmt(paid) + '</strong> of <strong>' + fmt(monthly) + '</strong></span>' +
-        '<span>' + (left > 0 ? '<strong class="neg">' + fmt(left) + '</strong> left' : '<strong class="pos">✓ all paid</strong>') + '</span></div>' +
+        '<span>' + (left > 0 ? '<strong class="neg">' + fmt(left) + '</strong> to pay' : '<strong class="pos">✓ all paid</strong>') + '</span></div>' +
         '<div class="progress" style="height:8px"><div style="width:' + monthPct + '%;background:var(--green)"></div></div>' +
         (extra > 0 ? '<div class="mini" style="margin-top:6px">Includes ' + fmt(extra) + ' extra</div>' : '')
         : '<div class="mini" style="margin-top:6px">Nothing due this month 🎉</div>') +
-      '<label class="debt-payfrom"><span>💳 When I pay, take it from</span><select id="debt_payfrom" aria-label="Where debt payments come out of">' +
+      '<label class="debt-payfrom"><span>💳 Payments come out of</span><select id="debt_payfrom" aria-label="Where debt payments come out of">' +
         ((state.accounts || []).length ? (state.accounts || []).map(function (a) { return '<option value="' + a.id + '"' + (state.debtLogTx !== false && debtPayAccount() === a.id ? " selected" : "") + '>' + (a.emoji || "🏦") + " " + esc(a.name) + '</option>'; }).join("")
           : '<option value="on"' + (state.debtLogTx !== false ? " selected" : "") + '>my balance</option>') +
         '<option value="off"' + (state.debtLogTx === false ? " selected" : "") + '>nowhere (don\'t change my balance)</option></select></label>' +
@@ -2764,21 +2782,48 @@
       var od = [];
       active.forEach(function (d, i) { debtOverdue(d).unpaid.forEach(function (x) { od.push({ d: d, ym: x.ym, due: x.due, i: i }); }); });
       od.sort(function (a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : a.i - b.i; });   // oldest month first
+      // Build 113: earlier months marked paid TODAY stay in this box with ↶ Unpaid, so a wrong tap is easy to fix
+      // (before, the row vanished and the fix was on that month's own page).
+      var odKey = {}, paidToday = [], td = today();
+      od.forEach(function (x) { odKey[x.d.id + "|" + x.ym] = 1; });
+      state.debts.forEach(function (d, i) {
+        var seen = {};
+        (Array.isArray(d.payments) ? d.payments : []).forEach(function (p) {
+          var m = debtPaymentMonth(p);
+          if (p.date !== td || !validDebtMonth(m) || m >= nowYm || seen[m] || odKey[d.id + "|" + m]) return;
+          seen[m] = 1;
+          var paidM = debtMonthBase(d, m).paid;
+          if (paidM > 0) paidToday.push({ d: d, ym: m, paid: paidM, i: i });
+        });
+      });
+      paidToday.sort(function (a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : a.i - b.i; });
+      var unpayBtn = function (d, m, amt) { return '<button class="btn ghost sm debt-unpay" data-act="debtUnpay" data-id="' + esc(d.id) + '" data-k="' + amt + '" data-c="' + m + '">↶ Unpaid</button>'; };
+      var doneRow = function (x) {
+        return '<div class="debt-od-done"><span><span class="pos">✓</span> <strong>' + esc(x.d.creditor) + '</strong><br><span class="mini">' + esc(ymLabel(x.ym)) + ' · <span class="pos">' + fmt(x.paid) + ' paid</span></span></span>' + unpayBtn(x.d, x.ym, x.paid) + '</div>';
+      };
+      var doneRows = paidToday.slice(0, 3).map(doneRow).join("") +
+        (paidToday.length > 3 ? '<details class="debt-od-more" data-keep="odDone"' + (keepDetails.open.odDone ? ' open' : '') + '><summary>Show ' + (paidToday.length - 3) + ' more</summary>' + paidToday.slice(3).map(doneRow).join("") + '</details>' : '');
       if (od.length) {
         var odSum = money(od.reduce(function (s, x) { return s + x.due; }, 0)), odYms = {};
         od.forEach(function (x) { odYms[x.ym] = 1; });
         var oneMonth = Object.keys(odYms).length === 1;
         var odRow = function (x) {
+          var already = debtMonthBase(x.d, x.ym).paid;
           return '<div class="debt-od-row"><div class="debt-od-top"><span><strong>' + esc(x.d.creditor) + '</strong>' + (oneMonth ? '' : '<span class="mini"> · ' + esc(ymLabel(x.ym)) + '</span>') + '</span><strong class="neg">' + fmt(x.due) + '</strong></div>' +
-            '<div class="debt-od-btns"><button class="btn sm" data-act="debtOverduePay" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '" data-amt="' + x.due + '">✓ Paid</button>' +
+            (already > 0 ? '<div class="debt-od-part"><span class="mini"><span class="pos">' + fmt(already) + ' paid already</span> · ' + fmt(x.due) + ' to go</span>' + unpayBtn(x.d, x.ym, already) + '</div>' : '') +
+            '<div class="debt-od-btns"><button class="btn sm" data-act="debtOverduePay" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '" data-amt="' + x.due + '">' + (already > 0 ? 'Mark the rest paid' : 'Mark as paid') + '</button>' +
             '<button class="btn ghost sm" data-act="debtOverdueSkip" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '">Nothing due</button></div>' +
             // Build 109 (user: "add an option where I can still enter the amount"): pay part of it, or a different amount.
             '<details class="debt-other"><summary>Paid a different amount?</summary><div class="debt-pay-controls"><input id="odp_' + esc(x.d.id) + '_' + x.ym + '" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" aria-label="Amount paid for ' + esc(x.d.creditor) + ' for ' + esc(ymMonthName(x.ym)) + '"/>' +
             '<button class="btn" data-act="debtOverduePayAmt" data-id="' + esc(x.d.id) + '" data-k="' + x.ym + '">Record</button></div></details></div>';
         };
         summary = '<section class="debt-overdue" aria-label="Still unpaid from earlier months"><div class="debt-od-head"><h2>⏰ Still unpaid from ' + esc(oneMonth ? ymMonthName(od[0].ym) : 'earlier months') + '</h2><strong class="neg">' + fmt(odSum) + '</strong></div>' +
-          '<p class="mini">Not ticked as paid yet · not counted in ' + esc(ymMonthName(ym)) + '</p>' + od.slice(0, 3).map(odRow).join("") +
-          (od.length > 3 ? '<details class="debt-od-more"><summary>Show ' + (od.length - 3) + ' more</summary>' + od.slice(3).map(odRow).join("") + '</details>' : '') + '</section>';
+          '<p class="mini">Not marked as paid yet · not counted in ' + esc(ymMonthName(ym)) + '</p>' + od.slice(0, 3).map(odRow).join("") +
+          (od.length > 3 ? '<details class="debt-od-more"><summary>Show ' + (od.length - 3) + ' more</summary>' + od.slice(3).map(odRow).join("") + '</details>' : '') +
+          (doneRows ? '<div class="debt-od-donehead mini">Marked paid today</div>' + doneRows : '') + '</section>';
+      } else if (doneRows) {
+        summary = '<section class="debt-overdue is-clear" aria-label="Earlier months marked paid today"><div class="debt-od-head"><h2>✓ Earlier months all paid</h2></div>' +
+          '<p class="mini">Marked paid today. Tapped one by mistake? Tap ↶ Unpaid.</p>' + doneRows + '</section>';
       }
     }
     var addForm = pageDebt.adding ? '<section class="panel debt-add-form"><div class="row-between"><h3 style="margin:0">Add a debt</h3><button class="tool-btn" data-act="debtAddToggle" aria-label="Cancel adding debt" title="Cancel">&#215;</button></div>' +
@@ -2799,36 +2844,47 @@
       var history = Array.isArray(d.payments) ? d.payments : [];
       return '<details class="debt-more"><summary>More</summary><div class="debt-more-content">' +
         '<div class="toolbar"><button class="btn ghost sm" data-act="debtMonthEdit" data-id="' + esc(d.id) + '">✎ Change ' + esc(ymMonthName(ym)) + ' amount</button><button class="btn ghost sm" data-act="editDebt" data-id="' + esc(d.id) + '">✎ Edit debt</button></div>' +
-        (info.paid > 0 ? '<label class="field" style="margin-top:12px"><span>Undo a payment for ' + esc(ymLabel(ym)) + ' (' + cur + ')</span><div class="debt-pay-controls"><input id="dr_' + esc(d.id) + '" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="' + info.paid.toFixed(2) + '"/><button class="btn ghost" data-act="debtAddBack" data-id="' + esc(d.id) + '">+ Add back</button></div></label>' : '') +
         '<label class="field" style="margin-top:12px"><span>New charge on this debt (' + cur + ')</span><div class="debt-pay-controls"><input id="dc_' + esc(d.id) + '" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"/><button class="btn ghost" data-act="addDebtAmt" data-id="' + esc(d.id) + '">Add charge</button></div></label>' +
         '<div style="display:flex;align-items:center;gap:14px;margin-top:14px">' + ring(pct, 'var(--green)', 56) + '<div class="mini">Paid off <strong>' + fmt(orig - num(d.remaining)) + '</strong> of ' + fmt(orig) +
           (num(d.rate) ? '<br>' + num(d.rate) + '% interest' : '') + (d.startYm ? '<br>First payment ' + esc(ymLabel(d.startYm)) : '') + '</div></div>' +
-        (history.length ? '<h3 style="font-size:14px;margin:16px 0 4px">Recorded payments</h3><ul class="debt-history">' + history.slice().reverse().map(function (p) { return '<li><span>' + esc(ymLabel(debtPaymentMonth(p))) + ' · ' + (p.kind === 'reversal' ? 'Added back' : 'Paid') + '<br><span class="mini">Recorded ' + esc(fmtDay(p.date)) + '</span></span><strong>' + fmt(p.amount) + '</strong></li>'; }).join('') + '</ul>' : '') +
+        (history.length ? '<h3 style="font-size:14px;margin:16px 0 4px">Recorded payments</h3><ul class="debt-history">' + history.slice().reverse().map(function (p) { return '<li><span>' + esc(ymLabel(debtPaymentMonth(p))) + ' · ' + (p.kind === 'reversal' ? 'Marked unpaid' : 'Paid') + '<br><span class="mini">Recorded ' + esc(fmtDay(p.date)) + '</span></span><strong>' + fmt(p.amount) + '</strong></li>'; }).join('') + '</ul>' : '') +
         '</div></details>';
     }
-    var rows = dueList.map(function (x) {
-      var d = x.d, info = x.info, payNow = money(Math.min(info.left, Math.max(0, num(d.remaining))));
+    // Build 113: debts still to pay come first; paid ones follow under "✓ Paid in <month>", each with ↶ Unpaid.
+    // Buttons say what they DO ("Mark as paid"), so they can't be mistaken for "already paid".
+    function debtCard(x) {
+      var d = x.d, info = x.info, payNow = x.payNow, mName = esc(ymMonthName(ym));
       var editing = pageDebt.editMonthId === d.id ? '<div class="debt-plan-edit"><h3 style="font-size:15px;margin:0 0 12px">' + esc(d.creditor) + ' · ' + esc(ymLabel(ym, true)) + '</h3><div class="form-row"><label class="field"><span>Amount due this month (' + cur + ')</span><input id="dmp_amount" type="number" min="0" step="0.01" inputmode="decimal" value="' + info.planned + '"/></label>' +
         '<label class="field"><span>Note (optional)</span><input id="dmp_note" value="' + esc(info.note) + '"/></label></div><div class="toolbar" style="margin-top:12px"><button class="btn sm" data-act="debtMonthSave" data-id="' + esc(d.id) + '">Save</button><button class="btn ghost sm" data-act="debtMonthCancel">Cancel</button></div></div>' : '';
       var mpct = info.planned > 0 ? Math.min(100, info.paid / info.planned * 100) : 100;
       // Build 112 (user: "some I pressed paid wrong, there should be an unpaid button"): one tap takes this month's payment off.
-      var unpaidBtn = info.paid > 0 ? '<button class="btn ghost sm debt-unpay" data-act="debtUnpay" data-id="' + esc(d.id) + '" data-k="' + info.paid + '">↶ Unpaid</button>' : '';
-      var action = payNow > 0
-        ? (unpaidBtn ? '<div class="debt-partly"><span class="mini">' + fmt(info.paid) + ' marked paid</span>' + unpaidBtn + '</div>' : '') +
-          '<button class="btn debt-paybtn" data-act="payDebtFull" data-id="' + esc(d.id) + '" data-k="' + payNow + '">✓ Paid ' + fmt(payNow) + '</button>' +
+      var unpaidBtn = info.paid > 0 ? '<button class="btn ghost sm debt-unpay" data-act="debtUnpay" data-id="' + esc(d.id) + '" data-k="' + info.paid + '" data-c="' + ym + '">↶ Unpaid</button>' : '';
+      var noteHtml = info.note ? '<p class="mini" style="margin:0 0 8px">📝 ' + esc(info.note) + '</p>' : '';
+      var body = payNow > 0
+        ? '<div class="debt-due"><span>Due ' + mName + ' <strong>' + fmt(info.planned) + '</strong></span></div>' +
+          (info.paid > 0 ? '<div class="progress" style="height:5px;margin:0 0 8px"><div style="width:' + mpct + '%;background:var(--green)"></div></div>' +
+            '<div class="debt-partly"><span class="mini"><span class="pos">' + fmt(info.paid) + ' paid</span> · ' + fmt(payNow) + ' to go</span>' + unpaidBtn + '</div>' : '') +
+          noteHtml +
+          '<button class="btn debt-paybtn" data-act="payDebtFull" data-id="' + esc(d.id) + '" data-k="' + payNow + '">' + (info.paid > 0 ? 'Mark the rest paid · ' : 'Mark as paid · ') + fmt(payNow) + '</button>' +
           '<details class="debt-other"><summary>Paid a different amount?</summary><div class="debt-pay-controls"><input id="dp_' + esc(d.id) + '" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" aria-label="Amount paid for ' + esc(d.creditor) + '"/>' +
           '<button class="btn" data-act="payDebt" data-id="' + esc(d.id) + '">Record</button></div></details>'
-        : '<div class="debt-done"><span>✓ Paid for ' + esc(ymMonthName(ym)) + (info.extra > 0 ? ' · ' + fmt(info.extra) + ' extra' : '') + '</span>' + unpaidBtn + '</div>';
+        : (info.paid > 0
+          ? '<div class="debt-done"><span>✓ Paid ' + fmt(info.paid) + ' for ' + mName + (info.extra > 0 ? ' <span class="mini">(' + fmt(info.extra) + ' extra)</span>' : '') + '</span>' + unpaidBtn + '</div>'
+          : '<div class="debt-done mini">Nothing to pay in ' + mName + '</div>') + noteHtml;
       return '<article class="debt-card' + (payNow > 0 ? '' : ' is-paid') + '" aria-label="' + esc(d.creditor) + '">' +
         '<div class="row-between" style="align-items:baseline;gap:10px"><h2>' + esc(d.creditor) + '</h2><span class="mini">' + fmt(d.remaining) + ' left</span></div>' +
-        '<div class="debt-due"><span>Due ' + esc(ymMonthName(ym)) + ' <strong>' + fmt(info.planned) + '</strong></span>' + (info.paid > 0 ? '<span class="pos">paid ' + fmt(info.paid) + '</span>' : '') + '</div>' +
-        (info.paid > 0 && payNow > 0 ? '<div class="progress" style="height:5px;margin:2px 0 10px"><div style="width:' + mpct + '%;background:var(--green)"></div></div>' : '') +
-        (info.note ? '<p class="mini" style="margin:0 0 8px">📝 ' + esc(info.note) + '</p>' : '') +
-        action + editing + moreBox(d, info) + '</article>';
-    }).join("");
+        body + editing + moreBox(d, info) + '</article>';
+    }
+    dueList.forEach(function (x) { x.payNow = money(Math.min(x.info.left, Math.max(0, num(x.d.remaining)))); });
+    var paidList = dueList.filter(function (x) { return !(x.payNow > 0) && x.info.paid > 0; });
+    var rows = dueList.filter(function (x) { return paidList.indexOf(x) < 0; }).map(debtCard).join("") +
+      (paidList.length ? '<h3 class="debt-paid-head">✓ Paid in ' + esc(ymMonthName(ym)) + ' <span class="mini">(' + paidList.length + ')</span></h3>' + paidList.map(debtCard).join("") : '');
     if (restList.length) {
       rows += '<details class="debt-extra debt-rest"><summary>Not due in ' + esc(ymMonthName(ym)) + ' (' + restList.length + ')</summary>' + restList.map(function (x) {
-        var d = x.d, when = d.startYm && d.startYm > ym ? 'starts ' + esc(ymLabel(d.startYm)) : (!num(d.payment) ? 'no monthly payment set' : 'nothing due this month');
+        var d = x.d, odx = ym === nowYm ? debtOverdue(d).unpaid : [], odAmt = money(odx.reduce(function (s, u) { return s + u.due; }, 0));
+        // Build 113: these used to say "nothing due this month" even when an earlier month was still unpaid.
+        var when = odAmt > 0 ? '<span class="od-note">⏰ ' + fmt(odAmt) + ' still unpaid from ' + esc(odx.length === 1 ? ymLabel(odx[0].ym) : 'earlier months') + ' (above)</span>'
+          : d.startYm && d.startYm > ym ? 'starts ' + esc(ymLabel(d.startYm)) : (!num(d.payment) ? 'no monthly payment set' : 'nothing due this month');
         return '<div class="debt-rest-row"><div style="min-width:0"><strong>' + esc(d.creditor) + '</strong><div class="mini">' + when + '</div></div>' +
           '<span class="neg" style="font-weight:700;white-space:nowrap">' + fmt(d.remaining) + '</span>' +
           '<span style="white-space:nowrap"><button class="tool-btn" data-act="debtMonthEdit" data-id="' + esc(d.id) + '" title="Add a payment for ' + esc(ymLabel(ym)) + '" aria-label="Add a payment for ' + esc(d.creditor) + ' this month">+</button>' +
@@ -3119,7 +3175,7 @@
       (hasBud ? '<label class="field"><span>Budget</span><select id="t_budget">' + budgetOptions("") + '</select></label>' : '');
     var quick = '<div class="panel">' +
       '<div class="row-between"><div class="qa-type"><button type="button" data-qtype="expense"' + (qType === "expense" ? ' class="on"' : '') + '>− Expense</button><button type="button" data-qtype="income"' + (qType === "income" ? ' class="on"' : '') + '>+ Income</button></div>' +
-        '<input id="t_date" type="date" value="' + today() + '" style="width:auto"/></div>' +
+        '<input id="t_date" type="date" value="' + today() + '" style="width:auto;min-width:0;flex:0 1 auto"/></div>' +
       '<input type="hidden" id="t_type" value="' + qType + '"/><input type="hidden" id="t_cat" value="' + selCat + '"/>' +
       '<div class="qa-amt"><span>' + esc(cur) + '</span><input id="t_amount" type="number" inputmode="decimal" step="0.01" placeholder="0.00" autocomplete="off"/></div>' +
       chips(EXPENSE_CATS, "expense") + chips(INCOME_CATS, "income") +
@@ -4642,6 +4698,9 @@
     var life = duration || (actionFn ? 6000 : 1900);
     // Build 101: a thin line along the bottom shrinks to show how long Undo is still available.
     if (actionLabel && actionFn) { t.classList.add("has-undo"); var bar = document.createElement("span"); bar.className = "tlife"; bar.style.animationDuration = life + "ms"; t.appendChild(bar); }
+    // Build 113: at most 2 on screen, so a run of taps doesn't stack messages over the page.
+    var shown = [].filter.call(wrap.children, function (c) { return !c.classList.contains("out"); });
+    while (shown.length >= 2) { var old = shown.shift(); old.classList.add("out"); (function (o) { setTimeout(function () { if (o.parentNode) o.parentNode.removeChild(o); }, 320); })(old); }
     wrap.appendChild(t);
     timer = setTimeout(close, life);
   }
@@ -5099,10 +5158,11 @@
     payDebt: function (e) { adjustDebtPayment(e.id, "dp_" + e.id, selectedDebtMonth(), false); },
     reverseDebtPayment: function (e) { adjustDebtPayment(e.id, "dp_" + e.id, selectedDebtMonth(), true); },
     debtUnpay: function (e) {
-      // Same as "Add back" for everything recorded this month; the toast has Undo, and the logged Debt expense is taken off too.
+      // Takes off everything recorded for that month (data-c = the month, else the month on screen); the toast has Undo,
+      // and the logged Debt expense is taken off too.
       var holder = document.createElement("input"); holder.id = "dpu_tmp"; holder.type = "hidden"; holder.value = String(num(e.k));
       document.body.appendChild(holder);
-      try { adjustDebtPayment(e.id, "dpu_tmp", selectedDebtMonth(), true); } finally { if (holder.parentNode) holder.parentNode.removeChild(holder); }
+      try { adjustDebtPayment(e.id, "dpu_tmp", validDebtMonth(e.c) ? e.c : selectedDebtMonth(), true); } finally { if (holder.parentNode) holder.parentNode.removeChild(holder); }
     },
     payDebtFull: function (e) {
       // One tap: record exactly what's still due for this month (the amount shown on the button).
@@ -5121,6 +5181,7 @@
     // Build 109: a typed amount for that month (part of it, or more). Whatever is still unpaid stays in the list.
     debtOverduePayAmt: function (e) { if (validDebtMonth(e.k)) adjustDebtPayment(e.id, "odp_" + e.id + "_" + e.k, e.k, false); },
     debtOverdueSkip: function (e) {
+      if (!debtTapOK()) return;
       var d = state.debts.filter(function (x) { return x.id === e.id; })[0]; if (!d || !validDebtMonth(e.k)) return;
       var before = clone(d), b = debtMonthBase(d, e.k);
       setDebtMonthPlan(d, e.k, b.paid, b.note);
