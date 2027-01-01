@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 119</title>
+<title>Finance Tracker · build 120</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -809,7 +809,8 @@
   .dl-top strong { font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .dl-about { margin-top: 1px; }
   .dl-part { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
-  /* ✎ Edit on the left, what you do each month on the right. */
+  /* ✎ Edit and ✂ Split on the left, what you do each month on the right. */
+  .dl-tools { display: flex; gap: 6px; min-width: 0; }
   .dl-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 5px; }
   /* Soft pay buttons: with one on every line, the bright kind drowned out the amounts. */
   button.btn.dl-pay { background: rgba(45,212,191,.16); color: #5eead4; border: 1px solid rgba(45,212,191,.5); box-shadow: none; }
@@ -872,8 +873,24 @@
   .de-f input, .de-cell input { min-height: 46px; min-width: 0; font-size: 16px; }
   .de-f .bgt-amt { padding: 0 12px; border-radius: 10px; }
   .de-f .bgt-amt input { min-height: 44px; padding: 8px 0; font-size: 18px; font-variant-numeric: tabular-nums; }
-  .de-seg { display: flex; }
-  #ftDebt .de-seg button { flex: 1; min-width: 0; min-height: 42px; padding: 6px 4px; line-height: 1.2; white-space: normal; }
+  /* This month has its own card, so it can't be mistaken for what counts for every month. */
+  .de-mon { margin-bottom: 16px; padding: 12px 14px 6px; border: 1px solid rgba(45,212,191,.35); border-radius: 16px; background: rgba(45,212,191,.06); }
+  .de-mon .de-f { margin-bottom: 10px; }
+  .de-mon .de-f > label { color: var(--text); font-weight: 650; }
+  .de-cut { margin: -2px 0 10px; }
+  #de_paysay { margin: 0 0 10px; font-size: 14px; }
+  /* Splitting one payment */
+  .sp-what { margin: 0 0 14px; font-size: 15px; line-height: 1.45; }
+  .sp-what strong { display: block; font-size: 17px; }
+  .sp-more { margin: -6px 0 12px; }
+  #ftDebt .sp-more { border-top: 0; }
+  .sp-more > .de-cells { padding-bottom: 6px; }
+  .sp-table { width: 100%; margin-bottom: 8px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .sp-table th, .sp-table td { padding: 5px 0 5px 6px; border: 0; background: none; text-align: right; white-space: nowrap; }
+  .sp-table th { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .sp-table th:first-child, .sp-table td:first-child { padding-left: 0; text-align: left; }
+  .sp-table td { border-top: 1px solid var(--sf-line); }
+  .sp-table td:last-child { font-weight: 700; }
   .de-two { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 10px; align-items: end; }
   .de-two > :only-child { grid-column: 1 / -1; }
   #ftDebt .qa-chips { align-items: center; margin-bottom: 0; }
@@ -882,10 +899,11 @@
   .de-cells { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px 8px; }
   .de-cell input { padding: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .de-cell b { display: flex; align-items: center; min-height: 46px; padding: 0 10px; border-radius: 10px; background: rgba(52,211,153,.10); font-variant-numeric: tabular-nums; }
-  .de-cell small { color: var(--green); font-size: 12px; }
   .de-say { margin-bottom: 14px; padding: 10px 13px; border-radius: 12px; background: rgba(45,212,191,.07); border: 1px solid rgba(45,212,191,.25); font-size: 14px; line-height: 1.45; }
   .de-say p { margin: 0; }
   .de-say p + p { margin-top: 4px; }
+  .de-old { background: rgba(251,191,36,.08); border-color: rgba(251,191,36,.5); }
+  .de-old .btn { margin-top: 8px; min-height: 42px; }
   .de-tick { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -6px 0 8px; font-size: 14px; line-height: 1.35; cursor: pointer; }
   .de-tick input { flex: none; width: 22px; height: 22px; accent-color: var(--accent); }
   #ftDebt .dl-acts { margin-bottom: 8px; }
@@ -895,8 +913,6 @@
   #ftDebt .bgt-del { min-height: 44px; border-top: 1px solid var(--sf-line); width: 100%; font-size: 14px; }
   .de-auto { animation: deauto .8s ease; }
   @keyframes deauto { from { background: rgba(45,212,191,.38); } }
-  .de-in { animation: dein .24s ease both; }
-  @keyframes dein { from { opacity: 0; transform: translateY(8px); } }
   @media (min-width: 761px) { #ftDebt .sheet-card { top: 5%; max-height: 90%; } }
   @media (max-width: 760px) {
     #ftDebt .sheet-card { width: 100%; }
@@ -954,7 +970,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 119 · easy debt editing + split into months";
+  var VERSION = "build 120 · split one month's payment";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -2401,11 +2417,11 @@
       return { list: list, done: done };
     });
   }
-  // Months from `from` on that have their own amount and nothing paid yet.
+  // Months from `from` on that you gave their own amount, with nothing paid yet. (Not one whose payment was split.)
   function debtOwnMonths(d, from) {
     var seen = {};
     [d.monthlyPlans, d.plans].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { if (validDebtMonth(k) && k >= from && planHasAmt(o[k])) seen[k] = 1; }); });
-    return Object.keys(seen).sort().map(function (k) { var b = debtMonthBase(d, k); return { ym: k, amount: b.fixed, paid: b.paid }; }).filter(function (m) { return !(m.paid > 0); });
+    return Object.keys(seen).sort().map(function (k) { var b = debtMonthBase(d, k); return { ym: k, amount: b.fixed, paid: b.paid }; }).filter(function (m) { return !(m.paid > 0) && !debtSplitOf(d, m.ym); });
   }
   // Take a month's own amount away, so it follows the usual one again. Its note stays.
   function clearDebtMonthPlan(d, ym) {
@@ -2466,40 +2482,147 @@
     out.push(money(Math.max(0, total - each * (n - 1))));
     return out;
   }
-  // "Split into months": what's left is paid in exactly these payments ([{ ym, amt }], the months not paid yet), each with
-  // its own amount, and no other month asks for anything. `first` = the plan's first month (it may be paid already).
-  function applyDebtSplit(d, cells, first) {
-    var cur = thisMonth(), last = cells[cells.length - 1].ym, inPlan = {}, other = {}, m = debtTrackStart(d) || prevMonth(cur), g;
-    var nonePaid = num(d.total) <= num(d.remaining) + 0.005;
-    cells.forEach(function (c) { inPlan[c.ym] = 1; });
-    if (m > cur) m = cur;
-    if (m > first) m = first;
-    for (g = 0; m <= last && g < 400; m = nextMonth(m), g++) other[m] = 1;
-    [d.monthlyPlans, d.plans].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { if (validDebtMonth(k) && planHasAmt(o[k])) other[k] = 1; }); });
-    Object.keys(other).forEach(function (k) {
-      var b = debtMonthBase(d, k);
-      if (inPlan[k]) return;
-      if (k > last && !(b.paid > 0)) clearDebtMonthPlan(d, k);
-      else if (b.fixed == null || b.fixed > b.paid) setDebtMonthPlan(d, k, b.paid, b.note);
+  /* ---- Build 120: split ONE month's payment ----
+     User: "when i say split into 3 months what i'm referring to is this month's payment, not every month". January's S$255 becomes
+     three payments of S$85: January then asks for 85, and February and March ask for 85 on top of what they ask for anyway. Each
+     month's whole amount goes into its own amount (monthlyPlans), so every page shows it. d.splits only remembers what was split:
+     [{ ym: the month whose payment it was, of: how much that was, parts: { "2027-01": 85, "2027-02": 85, "2027-03": 85 } }] */
+  function debtSplits(d) { return Array.isArray(d.splits) ? d.splits.filter(function (x) { return x && x.parts; }) : []; }
+  function debtSplitOf(d, ym) { return debtSplits(d).filter(function (x) { return x.ym === ym; })[0] || null; }
+  function debtSplitPart(d, ym) { return money(debtSplits(d).reduce(function (s, x) { return s + num(x.parts[ym]); }, 0)); }
+  // left = what the month still asks for. Once its payment is split you can change that split, and a split payment itself isn't split again.
+  function debtCanSplit(d, ym, left) { return !debtSplitOf(d, ym) && money(left - debtSplitPart(d, ym)) > 0.004; }
+  // The month whose split ✂ on month ym's line opens: its own payment's, or the one this is a payment of.
+  function debtSplitKey(d, ym, left) {
+    if (debtSplitOf(d, ym) || debtCanSplit(d, ym, left)) return ym;
+    return debtSplits(d).filter(function (x) { return num(x.parts[ym]) > 0; }).map(function (x) { return x.ym; })[0] || "";
+  }
+  // How a month's amount is made up: "split payment 1 of 3", or "S$255.00 + S$85.00 from January's split (2 of 3)".
+  function debtSplitNote(d, ym, asks) {
+    var base = money(asks - debtSplitPart(d, ym)), more = [], out = [];
+    debtSplits(d).forEach(function (x) {
+      var all = Object.keys(x.parts).sort(), i = all.indexOf(ym), no = (i + 1) + " of " + all.length;
+      if (x.ym === ym && i < 0) out.push(all.length > 1 ? "split into " + all.length + " payments from " + ymMonthName(all[0]) : "moved to " + ymMonthName(all[0]));
+      else if (i < 0 || !(asks > 0)) return;
+      else if (x.ym === ym) out.push("split payment " + no + " (was " + fmt(x.of) + ")");
+      else more.push({ part: num(x.parts[ym]), no: all.length > 1 ? no : "", from: ymMonthName(x.ym) });
     });
-    cells.forEach(function (c) { var b = debtMonthBase(d, c.ym); setDebtMonthPlan(d, c.ym, b.paid + c.amt, b.note); });
-    setDebtLeft(d, cells.reduce(function (s, c) { return s + c.amt; }, 0));
-    if (nonePaid) d.total = d.remaining;
-    d.payment = cells.reduce(function (most, c) { return Math.max(most, c.amt); }, 0);
-    d.rate = 0; // any fee is already inside the amounts you typed
-    if (!d.startYm || d.startYm > first || !(d.payments || []).length) d.startYm = first;
-    if (validDebtMonth(d.setYm) && d.setYm > first) d.setYm = first;
-    d.split = first;
+    if (more.length === 1 && !(base > 0.004)) out.push((more[0].no ? "split payment " + more[0].no : "moved") + " from " + more[0].from);
+    else if (more.length) out.push((base > 0.004 ? [fmt(base)] : []).concat(more.map(function (x) { return fmt(x.part) + " from " + x.from + (x.no ? "'s split (" + x.no + ")" : ""); })).join(" + "));
+    return out.join(" · ");
   }
-  // The payments of a split plan: the months already paid, then the ones still to come. [] for other debts.
-  function debtSplitMonths(d) {
-    var seen = {};
-    if (!validDebtMonth(d.split)) return [];
-    (d.payments || []).forEach(function (p) { var m = debtPaymentMonth(p); if (m >= d.split && debtMonthBase(d, m).paid > 0) seen[m] = 1; });
-    debtPaysLeft(d).list.forEach(function (x) { if (x.ym >= d.split) seen[x.ym] = 1; });
-    return Object.keys(seen).sort();
+  // What each month from `from` to `to` asks for, as on its line: { paid, left }.
+  function debtAsks(d, from, to) {
+    return withDebts([d], function () {
+      var cur = thisMonth(), left = {}, out = {}, m = from, g = 0;
+      debtOverdue(d).unpaid.forEach(function (u) { left[u.ym] = u.due; });
+      if (to >= cur) debtScheduleData(cur, to).months.forEach(function (x) { x.rows.forEach(function (r) { left[x.ym] = money(r.pay); }); });
+      if (left[cur]) left[cur] = Math.min(left[cur], debtMonthShown(d, cur).left);
+      for (; m <= to && g < 600; m = nextMonth(m), g++) out[m] = { paid: debtMonthBase(d, m).paid, left: left[m] || 0 };
+      return out;
+    });
   }
-  function debtSplitNo(d, ym) { var all = debtSplitMonths(d), i = all.indexOf(ym); return i >= 0 && all.length > 1 ? "payment " + (i + 1) + " of " + all.length : ""; }
+  // Make months ask for exactly these amounts ({ "2027-02": 340 }, what's paid already included). Every other month up to the last of
+  // them stays as it is. What's left to pay goes up or down with them, or by `more`.
+  function setDebtMonths(d, want, more) {
+    var cur = thisMonth(), keys = Object.keys(want).sort(), last = keys[keys.length - 1], m = debtTrackStart(d), asks, g;
+    var start0 = d.startYm, since = start0 ? "" : debtCountsFrom(d);
+    if (!m || m > cur) m = cur;
+    if (m > keys[0]) m = keys[0];
+    asks = debtAsks(d, m, last);
+    if (more == null) more = keys.reduce(function (s, k) { return money(s + want[k] - asks[k].paid - asks[k].left); }, 0);
+    keys.forEach(function (k) { clearDebtMonthPlan(d, k); });
+    if (since) d.startYm = since; // while working it out, the month it's counted from is fixed (see debtCountsFrom)
+    d.remaining = money(Math.max(0, num(d.remaining) + more));
+    d.total = money(Math.max(d.remaining, num(d.total) + more));
+    for (g = 0; m <= last && g < 600; m = nextMonth(m), g++) {
+      var now = debtAsks(d, m, m)[m], goal = want[m] != null ? want[m] : money(asks[m].paid + asks[m].left);
+      // A month just follows the usual amount if that comes to the same, except when some of it is paid or its payment was split.
+      if (Math.abs(now.paid + now.left - goal) > 0.004 || (want[m] != null && (now.paid > 0 || debtSplitOf(d, m)))) setDebtMonthPlan(d, m, goal, debtMonthBase(d, m).note);
+    }
+    // With interest, a debt that's nearly paid off may fall a few cents short of what you typed.
+    for (g = 0; num(d.rate) > 0 && g < 5; g++) {
+      asks = debtAsks(d, keys[0], last);
+      more = keys.reduce(function (s, k) { return money(s + Math.max(0, want[k] - asks[k].paid - asks[k].left)); }, 0);
+      if (!(more > 0)) break;
+      d.remaining = money(num(d.remaining) + more); d.total = money(num(d.total) + more);
+    }
+    if (since) { if (start0 === undefined) delete d.startYm; else d.startYm = start0; keepDebtStart(d, since); }
+  }
+  function keepDebtSplits(d, list) { list = list.filter(function (x) { return Object.keys(x.parts).length; }); if (list.length) d.splits = list; else delete d.splits; }
+  // Month ym's split payment gets smaller by `cut`, and so does what was split.
+  function cutDebtPart(d, ym, cut) {
+    debtSplits(d).forEach(function (x) {
+      var p = Math.min(num(x.parts[ym]), cut); if (!(p > 0)) return;
+      cut = money(cut - p); x.of = money(x.of - p); x.parts[ym] = money(x.parts[ym] - p); if (!(x.parts[ym] > 0)) delete x.parts[ym];
+    });
+    keepDebtSplits(d, debtSplits(d));
+  }
+  // Pay month ym's payment in several goes: cells = [{ ym, amt }], the payments not made yet. A split can be changed the same way (the
+  // payments already made stay). No cells = take the split back: what isn't paid of it goes back to month ym.
+  function applyDebtSplit(d, ym, cells) {
+    return withDebts([d], function () {
+      var was = debtSplitOf(d, ym), old = was ? was.parts : {}, add = {}, all = {}, parts = {}, want = {}, made = 0, keys, asks, of, list;
+      function sum(o) { return Object.keys(o).reduce(function (s, m) { return money(s + num(o[m])); }, 0); }
+      if (cells && !cells.length) return { err: "Those payments are paid already. Choose more months.", box: "de_n" };
+      (cells || []).forEach(function (c) { if (c.amt > 0) add[c.ym] = money(c.amt); });
+      if (cells && !sum(add)) return { err: "Type how much you pay each month.", box: "de_each" };
+      [old, add].forEach(function (o) { Object.keys(o).forEach(function (m) { all[m] = 1; }); }); all[ym] = 1;
+      keys = Object.keys(all).sort(); asks = debtAsks(d, keys[0], keys[keys.length - 1]); of = was ? num(was.of) : asks[ym].left;
+      keys.forEach(function (m) {
+        // base = what the month asks for besides this split
+        var a = asks[m], has = num(old[m]), base = was || m !== ym ? Math.max(0, money(a.paid + a.left - has)) : a.paid;
+        made = money(made + Math.min(has, Math.max(0, a.paid - base)));
+        if (has > 0 && a.paid > 0 && !(a.left > 0)) { parts[m] = has; return; } // this one is paid
+        if (add[m]) parts[m] = add[m];
+        want[m] = Math.max(a.paid, money(base + num(add[m])));
+      });
+      if (!cells) want[ym] = money((want[ym] != null ? want[ym] : asks[ym].paid + asks[ym].left) + Math.max(0, of - made));
+      else if (!was) cutDebtPart(d, ym, of); // a payment of an earlier split that was due this month is part of what you split now
+      list = debtSplits(d).filter(function (x) { return x !== was; });
+      if (cells && !(parts[ym] && Object.keys(parts).length === 1)) list.push({ ym: ym, of: of, parts: parts });
+      keepDebtSplits(d, list);
+      // What you owe only changes if the payments add up to something else. (A month you skipped is still in there, just later.)
+      setDebtMonths(d, want, money((cells ? sum(parts) : Math.max(of, made)) - (was ? sum(old) : of)));
+      return {};
+    });
+  }
+  // The split payments still to come are taken out while the usual amounts change ({ month: amount }), and go back on top after.
+  function takeDebtParts(d) {
+    var cur = thisMonth(), parts = {}, want = {}, keys, asks;
+    debtSplits(d).forEach(function (x) { Object.keys(x.parts).forEach(function (m) { if (m >= cur && !(debtMonthBase(d, m).paid > 0)) parts[m] = money(num(parts[m]) + num(x.parts[m])); }); });
+    keys = Object.keys(parts).sort(); if (!keys.length) return parts;
+    asks = debtAsks(d, cur, keys[keys.length - 1]);
+    keys.forEach(function (m) { parts[m] = Math.min(parts[m], asks[m].left); want[m] = money(asks[m].left - parts[m]); });
+    setDebtMonths(d, want);
+    return parts;
+  }
+  function putDebtParts(d, parts) {
+    var want = {}, keys = Object.keys(parts).filter(function (m) { return parts[m] > 0; }).sort(), asks;
+    if (!keys.length) return;
+    asks = debtAsks(d, keys[0], keys[keys.length - 1]);
+    keys.forEach(function (m) { want[m] = money(asks[m].left + parts[m]); });
+    setDebtMonths(d, want);
+  }
+  // Build 119 split a WHOLE debt, which isn't what was meant. This is such a debt the way it was before, going by the last payment
+  // made before that split: what you paid a month, and what was left. null = it isn't split like that, or there's no way to tell.
+  function debtBeforeSplit(d) {
+    var pays = Array.isArray(d.payments) ? d.payments : [], at = -1, every, left, b;
+    if (!validDebtMonth(d.split) || !debtOwnMonths(d, thisMonth()).length) return null;
+    pays.forEach(function (p, i) { if (debtPaymentMonth(p) < d.split && num(p.remaining) > 0) at = i; });
+    every = debtPaidMonths(d).filter(function (x) { return x.ym < d.split; })[0];
+    if (at < 0 || !every) return null;
+    left = pays.slice(at + 1).reduce(function (s, p) { return money(s + (p.kind === "reversal" ? 1 : -1) * num(p.amount)); }, num(pays[at].remaining));
+    if (!(left > 0)) return null;
+    b = clone(d); delete b.split; b.payment = every.paid;
+    b.remaining = left; b.total = money(Math.max(left, num(d.total) - Math.max(0, num(d.remaining) - left)));
+    Object.keys(b.monthlyPlans || {}).forEach(function (k) {
+      var m = debtMonthBase(b, k); if (m.fixed == null) return;
+      if (k < d.split ? !(m.paid > 0) && !(m.fixed > 0) : !(m.paid > 0)) clearDebtMonthPlan(b, k); // asks for the usual amount again
+      else if (k >= d.split && m.fixed > m.paid) setDebtMonthPlan(b, k, every.paid, m.note);
+    });
+    return b;
+  }
   // The month unpaid ones are counted from. Giving a later month its own amount, or ticking it first, must not move it:
   // an earlier month you haven't paid would just disappear from the page.
   function debtCountsFrom(d) { return debtTrackStart(d) || (num(d.payment) > 0 ? prevMonth(thisMonth()) : ""); }
@@ -2529,23 +2652,34 @@
   }
   // Change a debt. f holds only what you changed: name, total (left to pay), every (the usual monthly amount), month (this
   // month's own amount), paid (correct what's recorded as paid for this month), pay (a payment made now), start, rate, orig,
-  // note; split ([{ ym, amt }]) + first = split into months, same = no longer split; others = also change months with their
-  // own amount, settle = earlier months the lower total covers were paid.
+  // note; others = also change months with their own amount, settle = earlier months the lower total covers were paid.
   // Returns { err, box } if it can't be done, else { cash: how much more (or less) was paid for a month paid before }.
   function applyDebtEdit(d, ym, f) {
     return withDebts([d], function () {
-      var cur = thisMonth(), had = num(d.remaining), old = num(d.payment), was = debtMonthShown(d, ym), b = debtMonthBase(d, ym), cash = 0;
-      var total = f.total != null && Math.abs(f.total - had) > 0.004 ? f.total : null, every = f.every != null && Math.abs(f.every - old) > 0.004 ? f.every : null;
-      // Does this month go along with the usual amount? Not if it's paid or has an amount of its own.
-      var follows = !(was.paid > 0 && !(was.left > 0)) && (b.fixed == null || Math.abs(b.fixed - old) < 0.005);
+      var cur = thisMonth(), old = num(d.payment), was = debtMonthShown(d, ym), cash = 0, month = f.month, b;
+      var total = f.total != null && Math.abs(f.total - num(d.remaining)) > 0.004 ? f.total : null, every = f.every != null && Math.abs(f.every - old) > 0.004 ? f.every : null;
       if (f.name) d.creditor = f.name;
-      if (f.split && !f.split.length) return { err: "These months are all paid already. Choose more months, or a later first payment." };
-      if (f.split) applyDebtSplit(d, f.split, f.first);
-      else {
+      if (total != null || every != null || f.start != null || f.rate != null || (month != null && Math.abs(month - was.planned) > 0.004)) {
+        // Split payments stay as they are, the rest changes underneath them. They only get smaller if you ask for less than that.
+        var parts = takeDebtParts(d), sum = 0;
+        if (month != null && month < num(parts[ym])) { // the rest of it comes later, like any money not paid yet
+          var later = money(parts[ym] - month); parts[ym] = month; d.remaining = money(num(d.remaining) + later); d.total = money(num(d.total) + later);
+        }
+        Object.keys(parts).forEach(function (m) { sum = money(sum + parts[m]); });
+        if (total != null) {
+          Object.keys(parts).sort().reverse().forEach(function (m) {
+            var cut = Math.min(parts[m], Math.max(0, money(sum - total))); if (!(cut > 0)) return;
+            parts[m] = money(parts[m] - cut); sum = money(sum - cut); cutDebtPart(d, m, money(debtSplitPart(d, m) - parts[m]));
+          });
+          total = money(Math.max(0, total - sum));
+        }
+        if (month != null) month = money(month - num(parts[ym]));
+        b = debtMonthBase(d, ym);
+        // Does this month go along with the usual amount? Not if it's paid, has an amount of its own, or its payment is split.
+        var had = num(d.remaining), follows = !(was.paid > 0 && !(was.left > 0)) && !debtSplitOf(d, ym) && (b.fixed == null || Math.abs(b.fixed - old) < 0.005);
         // While working it out, the month it's counted from is fixed (see debtCountsFrom).
         var start0 = d.startYm, from = !start0 && f.start == null ? debtCountsFrom(d) : "";
         if (from) d.startYm = from;
-        if (f.same) { debtOwnMonths(d, cur).forEach(function (m) { clearDebtMonthPlan(d, m.ym); }); delete d.split; b = debtMonthBase(d, ym); }
         if (f.start != null) d.startYm = f.start;
         if (f.rate != null) d.rate = f.rate;
         if (total != null && f.settle) debtLateCovered(d, had - total).forEach(function (u) { var p = debtMonthBase(d, u.ym); setDebtMonthPlan(d, u.ym, p.paid, p.note); });
@@ -2554,25 +2688,25 @@
         if (every != null) {
           debtOwnMonths(d, cur).forEach(function (m) { if (m.ym !== ym && (f.others || Math.abs(m.amount - old) < 0.005)) clearDebtMonthPlan(d, m.ym); });
           d.payment = every; b = debtMonthBase(d, ym);
-          if (follows && f.month == null && b.fixed != null) { if (ym < cur || b.paid > 0) setDebtMonthPlan(d, ym, every, b.note); else clearDebtMonthPlan(d, ym); }
+          delete d.split; // build 119 could split a whole debt: that only set the amounts
+          if (follows && month == null && b.fixed != null) { if (ym < cur || b.paid > 0) setDebtMonthPlan(d, ym, every, b.note); else clearDebtMonthPlan(d, ym); }
         }
-        if (f.month != null && Math.abs(f.month - debtMonthShown(d, ym).planned) > 0.004) {
-          var miss = setDebtMonthAmount(d, ym, f.month, debtMonthBase(d, ym).note, f.total == null);
+        if (month != null && Math.abs(month - debtMonthShown(d, ym).planned) > 0.004) {
+          var miss = setDebtMonthAmount(d, ym, month, debtMonthBase(d, ym).note, f.total == null);
           if (miss > 0) return { err: "Only " + fmt(money(f.month - miss)) + " is left to pay by " + ymMonthName(ym) + ". Raise the total or lower " + ymMonthName(ym) + ".", box: "de_month" };
         }
         if (from) { if (start0 === undefined) delete d.startYm; else d.startYm = start0; keepDebtStart(d, from); }
+        putDebtParts(d, parts);
       }
       if (f.paid != null) {
         b = debtMonthBase(d, ym); cash = money(f.paid - b.paid);
         if (!(f.paid > 0)) return { err: "To take this payment back, tap Cancel and then ↶ Unpaid.", box: "de_paid" };
-        if (cash > num(d.remaining) + 0.004 && !f.split && f.total == null) return { err: "You only owed " + fmt(num(d.remaining) + b.paid) + ", so it can't be more than that.", box: "de_paid" };
+        if (cash > num(d.remaining) + 0.004 && f.total == null) return { err: "You only owed " + fmt(num(d.remaining) + b.paid) + ", so it can't be more than that.", box: "de_paid" };
         if (cash) {
           fixDebtPaid(d, ym, f.paid);
           // A month that was paid asked for what you paid. One that's only part paid keeps asking for the rest.
-          if (f.split) setDebtMonthPlan(d, ym, f.paid + f.split.reduce(function (rest, c) { return c.ym === ym ? c.amt : rest; }, 0), b.note);
-          else if (!(was.left > 0)) setDebtMonthPlan(d, ym, f.paid, b.note);
-          if (f.split) d.total = money(Math.max(num(d.remaining), num(d.total) + (cash > 0 ? Math.max(0, cash - Math.max(0, had - num(d.remaining))) : cash)));
-          else if (f.total == null) d.remaining = money(Math.max(0, num(d.remaining) - cash));
+          if (!(was.left > 0)) setDebtMonthPlan(d, ym, f.paid, b.note);
+          if (f.total == null) d.remaining = money(Math.max(0, num(d.remaining) - cash));
         }
       }
       if (f.orig != null) d.total = money(Math.max(f.orig, num(d.remaining)));
@@ -2657,6 +2791,7 @@
   }
   function ymLabel(ym, long) { var p = ym.split("-"); return new Date(p[0], (+p[1]) - 1, 1).toLocaleDateString(undefined, { month: long ? "long" : "short", year: "numeric" }); }
   function ymMonthName(ym) { var p = ym.split("-"); return new Date(p[0], (+p[1]) - 1, 1).toLocaleDateString(undefined, { month: "long" }); }
+  function shortMonth(m) { return esc(new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString(undefined, { month: "short" })); }
   // Month-by-month debt schedule. Simulated from the current month (so earlier payments reduce balances) but
   // returned only for fromYm..toYm. Uses the Plan to Pay amount if one is set for that month, otherwise the
   // regular monthly payment; nothing is due before a debt's first payment month.
@@ -2698,57 +2833,37 @@
   }
   /* ---- Edit a debt (build 119) ----
      One panel for everything about a debt; "+ Add debt" opens it too. You change what you know and the other boxes follow:
-     they are filled from applyDebtEdit on a copy, and Save does exactly the same to the real debt. */
-  var debtEd = null; // the open panel: d = the debt as it was, t = the boxes you typed in, sp = the "Split into months" boxes
+     they are filled from applyDebtEdit on a copy, and Save does exactly the same to the real debt.
+     Build 120: this month has its own card, apart from what counts for every month. Splitting its payment is a small panel of its
+     own (openDebtSplit) that works the same way, with applyDebtSplit. */
+  var debtEd = null; // the open panel: d = the debt as it was, t = the boxes you typed in; show, type, tap and save are its own
   function debtMonName(ym) { return Math.abs(monthsBetweenYm(thisMonth(), ym)) < 12 ? ymMonthName(ym) : ymLabel(ym, true); }
-  function openDebtEdit(id, ym, from) {
-    if (locked && state.pin) return;
-    var cur = thisMonth(), d = id ? state.debts.filter(function (x) { return x.id === id; })[0]
-      : { id: uid(), creditor: "", total: 0, remaining: 0, rate: 0, payment: 0, startYm: "", setYm: cur };
-    if (!d) return;
-    closeQuickAdd(true); closeDebtEdit(true);
-    if (!validDebtMonth(ym)) ym = cur;
-    d = clone(d);
-    var info = debtMonthShown(d, ym), owes = num(d.remaining) > 0, isNew = !id, mon = esc(debtMonName(ym)), orig = Math.max(num(d.total), num(d.remaining));
-    var s = { id: d.id, ym: ym, d: d, json: JSON.stringify(d), info: info, isNew: isNew, owes: owes, paidUp: info.paid > 0 && !(info.left > 0), split: !!d.split && owes, t: {} };
-    s.sp = debtEdPlan(s); debtEdKeep(s);
-    function box(k, label, v) {
-      return '<div class="de-f"><label for="de_' + k + '">' + label + '</label><div class="bgt-amt"><span>' + esc(state.currency || "$") + '</span><input id="de_' + k + '" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" autocomplete="off" value="' + debtEdNum(s, v) + '"/></div></div>';
-    }
-    function month(k, label, v) { return '<div class="de-f"><label for="de_' + k + '">' + label + '</label><input id="de_' + k + '" type="month" value="' + esc(v) + '"/></div>'; }
-    function tick(k) { return '<label class="de-tick" id="de_' + k + '_row" hidden><input id="de_' + k + '" type="checkbox" checked/><span></span></label>'; }
-    function button(act, label, cls) { return '<button type="button" class="' + (cls == null ? 'btn ghost sm' : cls) + '" id="de_b_' + act + '" data-de="' + act + '">' + label + '</button>'; }
-    var paid = debtPaidMonths(d), gone = money(orig - num(d.remaining));
-    openPanel("ftDebt", '<div class="qk-head de-head">' + button("cancel", "Cancel") + '<h2 id="de_title">' + (isNew ? 'Add a debt' : 'Edit debt') + '</h2>' + button("save", "Save", "btn sm") + '</div>' +
-      '<div class="de-f"><label for="de_name">Name</label><input id="de_name" value="' + esc(d.creditor) + '" placeholder="e.g. UOB credit card" autocomplete="off"/></div>' +
-      box("total", "Left to pay in total", num(d.remaining)) +
-      (info.paid > 0 ? box("paid", "✓ Paid for " + mon + (s.paidUp ? "" : " so far"), info.paid) : '') +
-      '<div id="de_plan"><div class="de-f"><span class="de-l" id="de_how">How do you pay ' + (s.paidUp ? 'the rest' : 'it') + '?</span><div class="qa-type seg de-seg" role="group" aria-labelledby="de_how">' + button("same", "Same every month", "") + button("split", "Split into months", "") + '</div></div>' +
-        '<div id="de_same" class="de-two">' + box("every", "Every month", num(d.payment)) + (isNew ? month("start", "First payment", cur) : s.paidUp ? '' : box("month", mon + " only", info.planned)) + '</div>' +
-        '<div id="de_split"><div class="de-f"><span class="de-l">How many months?</span><div class="qa-chips" id="de_ns">' + [2, 3, 4, 6, 12, 0].map(function (n) { return '<button type="button" class="qa-chip" data-de="n" data-n="' + n + '">' + (n || 'Other') + '</button>'; }).join("") +
-          '<input id="de_n" type="number" inputmode="numeric" min="1" max="60" step="1" aria-label="Number of months" value="' + s.sp.n + '"/></div></div>' +
-          month("first", "First payment", s.sp.first) +
-          '<div class="de-f"><span class="de-l">Amount for each month</span><div id="de_cells" class="de-cells"></div></div></div></div>' +
-      tick("others") + tick("settle") + '<div id="de_say" class="de-say" aria-live="polite"></div>' +
-      (isNew ? '' : (owes && !s.paidUp ? '<div class="dl-acts">' + button("pay", info.paid > 0 ? "Paid some more?" : info.planned > 0 ? "Paid a different amount?" : "Paid some of it already?") + (info.left > 0 ? button("skip", info.paid > 0 ? "Skip the rest" : "Skip " + mon) : '') + '</div>' +
-          '<div id="de_payf" class="de-say" hidden>' + box("pay", "How much " + (info.paid > 0 ? "more " : "") + "did you pay for " + mon + "?", "") + '<p id="de_paysay"></p></div>' : '')) +
-      '<details class="dl-fold"><summary>More: ' + (isNew ? '' : 'first payment, ') + 'interest, ' + (isNew ? 'original total' : 'note') + '</summary><div class="de-two">' + (isNew ? '' : '<div id="de_startf">' + month("start", "First payment", d.startYm || "") + '</div>') +
-        '<div class="de-f" id="de_ratef"><label for="de_rate">Interest % a year</label><input id="de_rate" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" autocomplete="off" value="' + (num(d.rate) || "") + '"/></div>' +
-        box("orig", "Original total", orig) + (isNew ? '' : '<div class="de-f"><label for="de_note">Note for ' + mon + '</label><input id="de_note" value="' + esc(info.note) + '" autocomplete="off"/></div>') + '</div></details>' +
-      (paid.length ? '<details class="dl-fold"><summary>Payments so far (' + paid.length + ')</summary><p class="mini">Paid off <strong>' + fmt(gone) + '</strong> of ' + fmt(orig) + '</p><div class="progress"><div style="width:' + (orig > 0 ? Math.round(gone / orig * 100) : 0) + '%"></div></div><ul class="debt-history">' +
-        paid.map(function (x) { return '<li><span>' + esc(ymLabel(x.ym, true)) + '<br><span class="mini">Marked paid on ' + esc(fmtDay(x.date)) + '</span></span><strong>' + fmt(x.paid) + '</strong></li>'; }).join("") + '</ul></details>' : '') +
-      (isNew ? '' : button("del", "Delete this debt", "linkbtn bgt-del")), from, leaveDebtEdit);
+  function debtEdNum(s, v) { return v > 0 || (v === 0 && !s.isNew) ? num(v).toFixed(2) : ""; }
+  function debtBox(s, k, label, v) {
+    return '<div class="de-f" id="de_f_' + k + '"><label for="de_' + k + '">' + label + '</label><div class="bgt-amt"><span>' + esc(state.currency || "$") + '</span><input id="de_' + k + '" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" autocomplete="off" value="' + debtEdNum(s, v) + '"/></div></div>';
+  }
+  function debtBtn(act, label, cls) { return '<button type="button" class="' + (cls || 'btn ghost sm') + '" id="de_b_' + act + '" data-de="' + act + '">' + label + '</button>'; }
+  function openDebtPanel(s, title, html, from) {
+    var was = debtBeforeSplit(s.d);
+    openPanel("ftDebt", '<div class="qk-head de-head">' + debtBtn("cancel", "Cancel") + '<h2 id="de_title">' + title + '</h2>' + debtBtn("save", "Save", "btn sm") + '</div>' +
+      (was ? '<div class="de-say de-old"><p>The last version split this <b>whole debt</b>, not just one month. Before that it was ' + fmt(was.payment) + ' a month, with ' + fmt(was.remaining) + ' left to pay.</p>' + debtBtn("back", "↶ Put it back") + '</div>' : '') + html, from, leaveDebtEdit);
     debtEd = s;
     var o = el("ftDebt");
-    o.addEventListener("click", function (e) { var b = e.target.closest("[data-de]"); if (b && debtEd === s) debtEdTap(b); });
-    o.addEventListener("input", function (e) { if (debtEd === s) debtEdType(e.target); });
+    o.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-de]"), act = b && b.getAttribute("data-de"), i; if (!b || debtEd !== s) return;
+      if (act !== "back") { s.tap(b, act); return; }
+      i = debtPlace(s); if (i < 0) return;
+      keepDebtEdit(s, was, i, " · back to " + fmt(was.payment) + " a month");
+      (s.split ? openDebtSplit : openDebtEdit)(s.id, s.ym);
+    });
+    o.addEventListener("input", function (e) { if (debtEd === s) s.type(e.target, e.target.id.slice(3)); });
     o.addEventListener("keydown", function (e) {
       if (e.key !== "Enter" || !/^(number|text)$/.test(e.target.type)) return;
-      e.preventDefault(); if (e.target.id === "de_name") el("de_total").focus(); else saveDebtEdit();
+      e.preventDefault(); if (e.target.id === "de_name" && s.isNew) el("de_total").focus(); else s.save();
     });
     o.addEventListener("focusin", function (e) {
       var x = e.target; if (x.tagName !== "INPUT" || debtEd !== s) return;
-      debtEdKeep(s);
+      if (s.split) s.back = s.amts.slice();
       // Tap a number and it's selected, so you can type the new one straight away.
       if (x.type === "number") setTimeout(function () { if (document.activeElement === x) x.select(); }, 0);
       // Once the phone's keyboard is up: keep the box you're in away from the edges.
@@ -2759,81 +2874,61 @@
       }, 350);
     });
     o.addEventListener("focusout", function (e) { // a box left empty goes back to what it was
-      var x = e.target; if (debtEd !== s) return;
-      if (x.id === "de_first") x.value = s.sp.first;
-      if (x.type !== "number") return;
-      if (x.hasAttribute("data-i")) x.value = debtEdNum(s, s.sp.amts[+x.getAttribute("data-i")]);
-      else if (x.id === "de_n") x.value = s.sp.n;
-      else if (x.value !== "" && num(x.value) >= 0) { if (x.id !== "de_rate") x.value = num(x.value).toFixed(2); }
-      else { x.value = ""; s.t[x.id.slice(3)] = false; }
-      debtEdShow();
+      var x = e.target; if (debtEd !== s || x.type !== "number") return;
+      if (!s.split && x.value !== "" && num(x.value) >= 0) { if (x.id !== "de_rate") x.value = num(x.value).toFixed(2); }
+      else if (!s.split) { x.value = ""; s.t[x.id.slice(3)] = false; }
+      s.show();
     });
-    debtEdCells(s); debtEdShow();
-    // Adding: start at the name. Editing: nothing is picked, so the phone's keyboard stays down until you tap a box.
-    var start = isNew ? el("de_name") : o.firstChild; if (!isNew) start.tabIndex = -1;
+    s.show();
+    // Adding: start at the name. Otherwise nothing is picked, so the phone's keyboard stays down until you tap a box.
+    var start = s.isNew ? el("de_name") : o.firstChild; if (!s.isNew) start.tabIndex = -1;
     try { start.focus({ preventScroll: true }); } catch (e) { start.focus(); }
   }
-  function debtEdNum(s, v) { return v > 0 || (v === 0 && !s.isNew) ? num(v).toFixed(2) : ""; }
-  function debtEdKeep(s) { s.back = { amts: s.sp.amts.slice(), typed: s.sp.typed.slice(), split: s.t.split, paid: s.t.paid ? num(val("de_paid")) : s.info.paid }; }
-  // How the "Split into months" boxes start: the plan you saved, months you gave their own amount, or three equal payments.
-  function debtEdPlan(s) {
-    var d = s.d, cur = thisMonth(), left = debtPaysLeft(d), amt = {}, all = s.split ? debtSplitMonths(d) : [], first, sp;
-    left.list.forEach(function (x) { amt[x.ym] = x.amt; });
-    if (!s.split && left.done && left.list.length > 1 && left.list.length < 13 && left.list[0].ym >= cur &&
-      debtOwnMonths(d, cur).some(function (m) { return m.amount > 0 && Math.abs(m.amount - num(d.payment)) > 0.004; })) all = left.list.map(function (x) { return x.ym; });
-    if (all.length) {
-      first = s.split && d.split < all[0] ? d.split : all[0];
-      s.sp = sp = { first: first, n: monthsBetweenYm(first, all[all.length - 1]) + 1 };
-      sp.amts = debtEdSlots(s).filter(function (x) { return !x.ok; }).map(function (x) { return amt[x.ym] || 0; });
-      // Different amounts: each box is its own. Equal ones: change one and the later months follow.
-      var equal = sp.amts.every(function (a) { return Math.abs(a - sp.amts[0]) < 0.05; });
-      sp.typed = sp.amts.map(function () { return !equal; });
-    } else {
-      first = d.startYm > cur ? d.startYm : cur;
-      for (var g = 0; g < 60 && debtMonthInfo(d, first).paid > 0 && !(debtMonthInfo(d, first).left > 0); g++) first = nextMonth(first);
-      sp = { first: first, n: 3, amts: splitEvenly(num(d.remaining), 3), typed: [false, false, false] };
-    }
-    sp.total = num(d.remaining);
-    return sp;
-  }
-  // The months of the split: ok = already paid, the others have a box (i = its number).
-  function debtEdSlots(s) {
-    var out = [], i = 0;
-    for (var k = 0; k < s.sp.n; k++) {
-      var m = ymAdd(s.sp.first, k), x = debtMonthInfo(s.d, m), ok = x.paid > 0 && !(x.left > 0);
-      out.push({ ym: m, paid: x.paid, ok: ok, i: ok ? -1 : i++ });
-    }
-    return out;
-  }
-  // Another number of months (or first month): share the total out again, or keep the amounts you typed.
-  function debtEdFit(s) {
-    var sp = s.sp, n = debtEdSlots(s).filter(function (x) { return !x.ok; }).length;
-    if (sp.typed.some(Boolean)) {
-      while (sp.amts.length < n) { sp.amts.push(sp.amts[sp.amts.length - 1] || 0); sp.typed.push(false); }
-      sp.amts.length = sp.typed.length = n;
-    } else { sp.amts = n ? splitEvenly(sp.total, n) : []; sp.typed = sp.amts.map(function () { return false; }); }
-  }
-  function debtEdCells(s) {
-    el("de_cells").innerHTML = debtEdSlots(s).map(function (x) {
-      var name = esc(ymLabel(x.ym));
-      return x.ok ? '<div class="de-cell"><span>' + name + '</span><b class="pos"' + (x.ym === s.ym ? ' id="de_ok"' : '') + '>✓ ' + x.paid.toFixed(2) + '</b></div>'
-        : '<div class="de-cell"><label for="de_c' + x.i + '">' + name + '</label><input id="de_c' + x.i + '" data-i="' + x.i + '" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" autocomplete="off" value="' + debtEdNum(s, s.sp.amts[x.i]) + '"/>' +
-          (x.paid > 0 ? '<small' + (x.ym === s.ym ? ' id="de_ok"' : '') + '>+ ' + x.paid.toFixed(2) + ' paid</small>' : '') + '</div>';
-    }).join("");
+  function openDebtEdit(id, ym, from) {
+    if (locked && state.pin) return;
+    var cur = thisMonth(), d = id ? state.debts.filter(function (x) { return x.id === id; })[0]
+      : { id: uid(), creditor: "", total: 0, remaining: 0, rate: 0, payment: 0, startYm: "", setYm: cur };
+    if (!d) return;
+    closeQuickAdd(true); closeDebtEdit(true);
+    if (!validDebtMonth(ym)) ym = cur;
+    d = clone(d);
+    var info = debtMonthShown(d, ym), owes = num(d.remaining) > 0, isNew = !id, mon = esc(debtMonName(ym)), orig = Math.max(num(d.total), num(d.remaining)), plain = clone(d), acts = '';
+    takeDebtParts(plain);
+    var s = { id: d.id, ym: ym, d: d, json: JSON.stringify(d), info: info, isNew: isNew, owes: owes, paidUp: info.paid > 0 && !(info.left > 0), own: debtOwnMonths(plain, cur), t: {},
+      show: debtEdShow, type: debtEdType, tap: debtEdTap, save: saveDebtEdit };
+    function box(k, label, v) { return debtBox(s, k, label, v); }
+    function month(k, label, v) { return '<div class="de-f"><label for="de_' + k + '">' + label + '</label><input id="de_' + k + '" type="month" value="' + esc(v) + '"/></div>'; }
+    function tick(k) { return '<label class="de-tick" id="de_' + k + '_row" hidden><input id="de_' + k + '" type="checkbox" checked/><span></span></label>'; }
+    function cut(k, label) { return '<button type="button" class="btn ghost sm" data-de="split" data-k="' + k + '">✂ ' + label + '</button>'; }
+    // What you can do with this month's payment.
+    if (owes && debtCanSplit(d, ym, info.left)) acts += cut(ym, "Split into months");
+    debtSplits(d).forEach(function (x) {
+      var open = Object.keys(x.parts).some(function (m) { var i = debtMonthInfo(d, m); return !(i.paid > 0) || i.left > 0; }); // not all paid yet
+      if (open && owes && (x.ym === ym || num(x.parts[ym]) > 0)) acts += cut(x.ym, x.ym === ym ? "Change the split" : "Change " + esc(ymMonthName(x.ym)) + "'s split");
+    });
+    if (owes && !s.paidUp) acts += debtBtn("pay", info.paid > 0 ? "Paid some more?" : info.planned > 0 ? "Paid a different amount?" : "Paid some of it already?") + (info.left > 0 ? debtBtn("skip", info.paid > 0 ? "Skip the rest" : "Skip " + mon) : '');
+    var paid = debtPaidMonths(d), gone = money(orig - num(d.remaining)), note = debtSplitNote(d, ym, info.planned);
+    var total = box("total", "Left to pay in total", num(d.remaining)), every = box("every", "Every month", num(d.payment));
+    openDebtPanel(s, isNew ? "Add a debt" : "Edit debt",
+      '<div class="de-f"><label for="de_name">Name</label><input id="de_name" value="' + esc(d.creditor) + '" placeholder="e.g. UOB credit card" autocomplete="off"/></div>' +
+      (isNew || !(owes || info.paid > 0) ? '' : '<section class="de-mon" aria-label="' + esc(ymLabel(ym, true)) + '">' +
+        (info.paid > 0 ? box("paid", "✓ Paid for " + mon + (s.paidUp ? "" : " so far"), info.paid) : '') + (s.paidUp ? '' : box("month", mon + "'s payment", info.planned)) +
+        (note ? '<p class="mini de-cut">✂ ' + esc(note) + '</p>' : '') + (acts ? '<div class="dl-acts">' + acts + '</div>' : '') +
+        (owes && !s.paidUp ? '<div id="de_payw" hidden>' + box("pay", "How much " + (info.paid > 0 ? "more " : "") + "did you pay for " + mon + "?", "") + '<p id="de_paysay"></p></div>' : '') + '</section>') +
+      (isNew ? total + '<div class="de-two">' + every + month("start", "First payment", cur) + '</div>' : '<div class="de-two">' + (owes ? every + total : total + every) + '</div>') +
+      tick("others") + tick("settle") + '<div id="de_say" class="de-say" aria-live="polite"></div>' +
+      '<details class="dl-fold"><summary>More: ' + (isNew ? '' : 'first payment, ') + 'interest, ' + (isNew ? 'original total' : 'note') + '</summary><div class="de-two">' + (isNew ? '' : month("start", "First payment", d.startYm || "")) +
+        '<div class="de-f"><label for="de_rate">Interest % a year</label><input id="de_rate" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" autocomplete="off" value="' + (num(d.rate) || "") + '"/></div>' +
+        box("orig", "Original total", orig) + (isNew ? '' : '<div class="de-f"><label for="de_note">Note for ' + mon + '</label><input id="de_note" value="' + esc(info.note) + '" autocomplete="off"/></div>') + '</div></details>' +
+      (paid.length ? '<details class="dl-fold"><summary>Payments so far (' + paid.length + ')</summary><p class="mini">Paid off <strong>' + fmt(gone) + '</strong> of ' + fmt(orig) + '</p><div class="progress"><div style="width:' + (orig > 0 ? Math.round(gone / orig * 100) : 0) + '%"></div></div><ul class="debt-history">' +
+        paid.map(function (x) { return '<li><span>' + esc(ymLabel(x.ym, true)) + '<br><span class="mini">Marked paid on ' + esc(fmtDay(x.date)) + '</span></span><strong>' + fmt(x.paid) + '</strong></li>'; }).join("") + '</ul></details>' : '') +
+      (isNew ? '' : debtBtn("del", "Delete this debt", "linkbtn bgt-del")), from);
   }
   // What you changed so far (see applyDebtEdit).
   function debtEdForm(s) {
     var t = s.t, f = { name: val("de_name").trim() };
-    function n(k) { var v = val("de_" + k); return t[k] && v !== "" ? money(Math.max(0, num(v))) : null; }
-    f.paid = n("paid"); f.pay = n("pay"); f.orig = n("orig");
+    ["total", "every", "month", "paid", "pay", "orig"].forEach(function (k) { var v = val("de_" + k); f[k] = t[k] && v !== "" ? money(Math.max(0, num(v))) : null; });
     if (t.note) f.note = val("de_note").trim();
-    if (s.split) {
-      if (!s.d.split || !s.owes || t.split || f.paid != null) { f.first = s.sp.first; f.split = debtEdSlots(s).filter(function (x) { return !x.ok; }).map(function (x) { return { ym: x.ym, amt: s.sp.amts[x.i] || 0 }; }); }
-      if (!s.owes && !s.isNew && !s.sp.amts.some(Boolean)) delete f.split; // paid off, and no new amounts yet
-      return f;
-    }
-    f.total = n("total"); f.every = n("every"); f.month = n("month");
-    f.same = !!s.d.split && (s.owes || f.total > 0);
     if (t.start || s.isNew) f.start = validDebtMonth(val("de_start")) ? val("de_start") : "";
     if (t.rate && val("de_rate") !== "") f.rate = Math.max(0, num(val("de_rate")));
     f.others = el("de_others").checked; f.settle = el("de_settle").checked;
@@ -2851,44 +2946,30 @@
       b.value = nv; if (x) debtEdFlash(b);
     }
     if (!r.err) { put("total", left); put("every", num(d.payment)); put("month", info.planned); put("paid", info.paid); put("orig", Math.max(num(d.total), left)); }
-    if (el("de_ok")) el("de_ok").textContent = (s.paidUp ? "✓ " : "+ ") + (f.paid != null ? f.paid : s.info.paid).toFixed(2) + (s.paidUp ? "" : " paid");
     // Which boxes are there.
-    el("de_same").hidden = s.split; el("de_split").hidden = !s.split;
-    el("de_plan").hidden = !s.isNew && !s.split && !(left > 0);
-    ["de_startf", "de_ratef"].forEach(function (k) { if (el(k)) el(k).hidden = s.split; });
-    ["same", "split"].forEach(function (k) { var b = el("de_b_" + k), on = s.split === (k === "split"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-    var other = s.other || [2, 3, 4, 6, 12].indexOf(s.sp.n) < 0;
-    document.querySelectorAll("#de_ns [data-n]").forEach(function (b) { var n = +b.getAttribute("data-n"), on = n ? !other && n === s.sp.n : other; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-    el("de_n").hidden = !other;
-    if (el("de_b_skip")) el("de_b_skip").hidden = !(info.left > 0) || (s.split && !debtEdSlots(s).some(function (y) { return y.ym === s.ym && !y.ok && s.sp.amts[y.i] > 0; }));
+    if (!s.isNew) ["every", "month"].forEach(function (k) { if (el("de_f_" + k)) el("de_f_" + k).hidden = !r.err && !(left > 0); });
+    if (el("de_b_skip")) el("de_b_skip").hidden = !(info.left > 0);
     // Two things only you can know. Ticked = the usual answer.
     function ask(k, months, text) { el("de_" + k + "_row").hidden = !months.length; if (months.length) el("de_" + k + "_row").lastChild.textContent = text(months); }
-    function names(months) { return months.map(function (m) { return ymLabel(m.ym); }).join(", "); }
-    ask("others", !s.split && !f.same && changed(f.every, old) ? debtOwnMonths(s.d, cur).filter(function (m) { return m.ym !== s.ym && changed(m.amount, old) && changed(m.amount, f.every); }) : [],
+    ask("others", changed(f.every, old) ? s.own.filter(function (m) { return m.ym !== s.ym && changed(m.amount, old) && changed(m.amount, f.every); }) : [],
       function (l) { return "Also change " + l.map(function (m) { return ymLabel(m.ym) + " (now " + fmt(m.amount) + ")"; }).join(", "); });
-    ask("settle", !s.split && f.total != null && f.total < had ? debtLateCovered(s.d, had - f.total) : [],
-      function (l) { return names(l) + (l.length === 1 ? " is" : " are") + " already paid (" + fmt(l.reduce(function (a, u) { return a + u.due; }, 0)) + ")"; });
+    ask("settle", f.total != null && f.total < had ? debtLateCovered(s.d, had - f.total) : [],
+      function (l) { return l.map(function (m) { return ymLabel(m.ym); }).join(", ") + (l.length === 1 ? " is" : " are") + " already paid (" + fmt(l.reduce(function (a, u) { return a + u.due; }, 0)) + ")"; });
     // What will happen, in words.
-    var late = s.split ? debtOverdue(s.d).unpaid.filter(function (u) { return u.ym < s.sp.first; }) : [];
     if (r.err) say.push("⚠ " + r.err);
-    else if (!(left > 0)) { if (!s.isNew) say.push(s.owes ? "✅ Nothing left to pay. Save, and this debt is paid off." : "✅ Paid off. Borrowed again? Type the new total above."); }
-    else if (s.split) {
-      var todo = debtPaysLeft(d).list, last = todo[todo.length - 1];
-      say.push("📅 " + (todo.length === 1 ? "One payment of " + fmt(left) + ", in " : todo.length + " payments, " + fmt(left) + " in total. The last one is in ") + ymLabel(last.ym, true) + ".");
-      if (!s.isNew && diff) say.push("That's " + fmt(Math.abs(diff)) + (diff > 0 ? " more" : " less") + " than before.");
-      if (late.length) say.push("It includes the " + fmt(late.reduce(function (a, u) { return a + u.due; }, 0)) + " still unpaid from " + names(late) + ".");
-      if (todo[0].ym < cur) say.push(ymLabel(todo[0].ym, true) + " shows as unpaid until you mark it as paid.");
-      if (num(s.d.rate) > 0) say.push("Interest becomes 0%, because your amounts already include it.");
-    } else {
+    else if (!(left > 0)) { if (!s.isNew) say.push(s.owes ? "✅ Nothing left to pay. Save, and this debt is paid off." : "✅ Paid off. Borrowed again? Type the new total."); }
+    else {
       if (changed(f.month, s.info.planned)) {
         say.push(info.left > 0 ? "Only " + mon + " changes." + (num(d.payment) > 0 ? " Other months stay " + fmt(d.payment) + "." : "") : mon + " asks for nothing" + (info.paid > 0 ? " more" : "") + ". You still owe the money, so it comes later.");
         if (f.total == null && diff > 0) say.push("The total goes up by " + fmt(diff) + " to fit it.");
       }
       if (changed(f.every, old) && !s.isNew) {
         if (s.paidUp) say.push(mon + " is paid already, so it stays " + fmt(info.paid) + ".");
-        else if (f.month == null && changed(info.planned, f.every)) say.push(mon + " is " + fmt(info.planned) + (changed(debtMonthBase(s.d, s.ym).fixed, old) ? ", because you gave it its own amount." : ", because that's all that's left by then."));
+        else if (f.month == null && changed(info.planned, f.every)) say.push(mon + " is " + fmt(info.planned) + (debtSplitOf(d, s.ym) ? ", because its payment is split." : debtSplitPart(d, s.ym) > 0 ? ": " + debtSplitNote(d, s.ym, info.planned) + "." :
+          changed(debtMonthBase(s.d, s.ym).fixed, old) ? ", because you gave it its own amount." : ", because that's all that's left by then."));
       }
       say.push(debtEdEnd(d));
+      if (s.d.split && debtOwnMonths(s.d, cur).length && !el("de_b_back") && !changed(f.every, old)) say.push("This whole debt is split into " + debtPaysLeft(s.d).list.length + " payments. To pay the same every month again, type that amount under Every month.");
     }
     if (!r.err && changed(f.paid, s.info.paid)) say.push("Your " + mon + " payment becomes " + fmt(f.paid) + " (it was " + fmt(s.info.paid) + ")" + (state.transactions.some(function (t) { return t.debtId === s.id && t.debtMonth === s.ym; }) ? ", in Transactions too." : "."));
     el("de_say").innerHTML = say.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join("");
@@ -2907,102 +2988,182 @@
     return "⚠ " + fmt(d.payment) + " a month " + (num(d.payment) <= num(d.remaining) * num(d.rate) / 1200 ? "doesn't cover the interest, so this is never paid off." : "takes more than 20 years.");
   }
   function debtEdFlash(b) { if (!motionOK()) return; b = b.closest(".bgt-amt") || b; b.classList.remove("de-auto"); void b.offsetWidth; b.classList.add("de-auto"); }
-  function debtEdType(x) {
-    var s = debtEd, sp = s.sp, t = s.t, k = x.id.slice(3), v = x.value === "" ? null : Math.max(0, num(x.value)), i, all;
-    if (x.hasAttribute("data-i") || (k === "total" && s.split)) {
-      all = k === "total";
-      if (v === null) { sp.amts = s.back.amts.slice(); sp.typed = s.back.typed.slice(); t.split = s.back.split; } // emptied: as it was
-      else if (all) { sp.total = money(v); sp.typed = []; debtEdFit(s); t.split = true; }
-      else { // the later months follow, up to one you typed yourself
-        i = +x.getAttribute("data-i"); sp.amts[i] = money(v); sp.typed[i] = true; t.split = true;
-        for (i++; i < sp.amts.length && !sp.typed[i]; i++) sp.amts[i] = money(v);
-      }
-      t.total = all && v !== null;
-      document.querySelectorAll("#de_cells [data-i]").forEach(function (c) { var nv = debtEdNum(s, sp.amts[+c.getAttribute("data-i")]); if (c !== x && c.value !== nv) { c.value = nv; debtEdFlash(c); } });
-    } else if (k === "n" || k === "first") { // start from the amounts as they were, so typing "12" doesn't lose them at the "1"
-      if (k === "n") { s.other = true; if (!(v >= 1)) return; } else if (!validDebtMonth(x.value) || Math.abs(monthsBetweenYm(thisMonth(), x.value)) > 119) return; else sp.first = x.value;
-      sp.amts = s.back.amts.slice(); sp.typed = s.back.typed.slice();
-      debtEdMonths(k === "n" ? Math.min(60, Math.round(v)) : sp.n, x); return;
-    }
-    else if (x.type !== "checkbox") t[k] = k === "name" || k === "note" || k === "start" || v !== null;
-    if (k === "paid" && s.split && !s.paidUp) debtEdSlots(s).forEach(function (y) { // part paid: what's left of this month goes with it
-      if (y.ym !== s.ym || y.ok) return;
-      sp.amts[y.i] = money(Math.max(0, s.back.amts[y.i] - ((v === null ? s.info.paid : v) - s.back.paid))); t.split = true;
-      el("de_c" + y.i).value = debtEdNum(s, sp.amts[y.i]); debtEdFlash(el("de_c" + y.i));
-    });
+  function debtEdType(x, k) {
+    if (x.type !== "checkbox") debtEd.t[k] = k === "name" || k === "note" || k === "start" || x.value !== "";
     debtEdShow(x);
   }
-  function debtEdMonths(n, x) { debtEd.sp.n = n; debtEd.t.split = true; debtEdFit(debtEd); debtEdCells(debtEd); debtEdShow(x); }
-  function debtEdTap(b) {
-    var s = debtEd, sp = s.sp, act = b.getAttribute("data-de"), n, was;
+  function debtEdTap(b, act) {
+    var s = debtEd, n;
     if (act === "cancel") closeDebtEdit();
     else if (act === "save") saveDebtEdit();
+    else if (act === "split") { n = b.getAttribute("data-k"); if (saveDebtEdit(true)) openDebtSplit(s.id, n); } // what you changed here is saved first
     else if (act === "del") { closeDebtEdit(true); removeWithUndo(function () { return state.debts; }, s.id, s.d.creditor); }
-    else if (act === "same" || act === "split") {
-      if (s.split === (act === "split")) return;
-      was = b.parentNode.querySelector(".on"); s.split = act === "split";
-      if (s.split && s.isNew && s.t.start && !s.t.split && validDebtMonth(val("de_start"))) el("de_first").value = sp.first = val("de_start");
-      if (s.split && (s.t.total || (s.t.paid && !s.t.split))) { sp.total = num(val("de_total")); sp.typed = []; debtEdFit(s); s.t.split = true; } // share out the total as it shows now
-      debtEdKeep(s); debtEdCells(s); debtEdShow(b);
-      if (was) glideSeg(was, b);
-      var part = el(s.split ? "de_split" : "de_same"); if (motionOK()) { part.classList.remove("de-in"); void part.offsetWidth; part.classList.add("de-in"); }
-    } else if (act === "n") {
-      n = +b.getAttribute("data-n"); s.other = !n;
-      if (motionOK()) { b.classList.remove("ft-chip-pick"); void b.offsetWidth; b.classList.add("ft-chip-pick"); }
-      if (n) { el("de_n").value = n; debtEdMonths(n, b); debtEdKeep(s); } else { debtEdShow(b); el("de_n").focus(); }
-    } else if (act === "pay") {
-      n = el("de_payf"); n.hidden = !n.hidden; s.t.pay = false; el("de_pay").value = ""; debtEdShow();
+    else if (act === "pay") {
+      n = el("de_payw"); n.hidden = !n.hidden; s.t.pay = false; el("de_pay").value = ""; debtEdShow();
       if (!n.hidden) el("de_pay").focus();
-    } else if (act === "skip") {
-      if (s.split) { // this month asks for nothing and the plan gets one month longer
-        n = debtEdSlots(s).filter(function (x) { return x.ym === s.ym; })[0].i;
-        sp.amts.splice(n, 0, 0); sp.typed.splice(n, 0, true); sp.n++; s.t.split = true; el("de_n").value = sp.n;
-        debtEdKeep(s); debtEdCells(s); debtEdShow(b); debtEdFlash(el("de_c" + n));
-      } else { el("de_month").value = s.info.paid.toFixed(2); s.t.month = true; debtEdShow(b); debtEdFlash(el("de_month")); }
-    }
+    } else if (act === "skip") { el("de_month").value = s.info.paid.toFixed(2); s.t.month = true; debtEdShow(b); debtEdFlash(el("de_month")); }
   }
   // A tap beside the panel (or Escape) never throws away what you typed.
   function leaveDebtEdit() {
-    var s = debtEd, d, b; if (!s) return;
-    d = clone(s.d); applyDebtEdit(d, s.ym, debtEdForm(s));
-    if (JSON.stringify(d) === s.json) { closeDebtEdit(); return; }
-    b = el("de_b_save"); shakeEl(b); toast("Tap Save to keep your changes, or Cancel", "✎");
+    var s = debtEd, d = s && clone(s.d); if (!s) return;
+    if (!s.split) applyDebtEdit(d, s.ym, debtEdForm(s));
+    if (s.split ? !s.touched : JSON.stringify(d) === s.json) { closeDebtEdit(); return; }
+    shakeEl(el("de_b_save")); toast("Tap Save to keep your changes, or Cancel", "✎");
   }
   function closeDebtEdit(instant) { debtEd = null; closePanel("ftDebt", instant); }
-  function saveDebtEdit() {
-    var s = debtEd, o = el("ftDebt"); if (!s || !o) return;
-    function stop(msg, b) { toast(msg, "!"); if (b) { b.focus(); shakeEl(b.closest(".bgt-amt") || b); } }
-    var bad = Array.prototype.filter.call(o.querySelectorAll('input[type="number"]'), function (x) { return x.offsetParent !== null && x.value !== "" && !(Number(x.value) >= 0); })[0];
-    if (bad) { stop("An amount can't be below zero", bad); return; }
-    var f = debtEdForm(s), d = clone(s.d), i = -1, r;
-    if (!f.name) { stop("Give this debt a name", el("de_name")); return; }
-    state.debts.forEach(function (x, k) { if (x.id === s.id) i = k; });
-    // A sync from another device (or an Undo) may have changed or deleted it while you were typing.
-    if (!s.isNew && (i < 0 || JSON.stringify(state.debts[i]) !== s.json)) {
-      closeDebtEdit(true); if (i >= 0) openDebtEdit(s.id, s.ym);
-      toast(i < 0 ? "Not saved: this debt was deleted in the meantime" : "Not saved: this debt changed in the meantime. Please check it again.", "!"); return;
-    }
-    r = applyDebtEdit(d, s.ym, f);
-    if (r.err) { stop(r.err, el(r.box)); return; }
-    if (s.isNew && !(num(d.remaining) > 0)) { stop("How much is left to pay?", el("de_total")); return; }
-    if (!s.isNew && JSON.stringify(d) === s.json) { closeDebtEdit(); return; } // nothing changed
-    var before = clone(s.d), after = JSON.stringify(d), mon = debtMonName(s.ym), undoFix, undoPay, done = s.owes && !(num(d.remaining) > 0);
-    if (s.isNew) state.debts.push(d); else state.debts[i] = d;
-    undoFix = r.cash ? fixDebtCash(d, s.ym, r.cash) : null;
-    undoPay = f.pay > 0 ? logDebtCash(d, s.ym, f.pay, false) : null;
+  function debtStop(msg, b) { toast(msg, "!"); if (b) { b.focus(); shakeEl(b.closest(".bgt-amt") || b); } return false; }
+  function debtBelowZero() {
+    var bad = Array.prototype.filter.call(el("ftDebt").querySelectorAll('input[type="number"]'), function (x) { return x.offsetParent !== null && x.value !== "" && !(Number(x.value) >= 0); })[0];
+    if (bad) debtStop("An amount can't be below zero", bad);
+    return !!bad;
+  }
+  // Where the debt is in the list, or -1: a sync from another device (or an Undo) may have changed or deleted it while you were typing.
+  function debtPlace(s) {
+    var i = -1; state.debts.forEach(function (x, k) { if (x.id === s.id) i = k; });
+    if (i >= 0 && JSON.stringify(state.debts[i]) === s.json) return i;
+    closeDebtEdit(true); if (i >= 0) (s.split ? openDebtSplit : openDebtEdit)(s.id, s.ym);
+    toast(i < 0 ? "Not saved: this debt was deleted in the meantime" : "Not saved: this debt changed in the meantime. Please check it again.", "!");
+    return -1;
+  }
+  // Put the changed debt in place, with one message and one Undo for all of it. log = also write it in Transactions, returns how to undo that.
+  function keepDebtEdit(s, d, i, text, log) {
+    var before = clone(s.d), after = JSON.stringify(d), undoLog;
+    if (i < 0) state.debts.push(d); else state.debts[i] = d;
+    undoLog = log ? log() : null;
     pageDebt.moved = d.id + "|" + s.ym; // its line glows once
     closeDebtEdit(); save(); render();
-    if (done && motionFull()) setTimeout(function () { celebrate("🎉 " + d.creditor + " paid off!"); }, 150);
-    var now = debtMonthShown(d, s.ym), n = f.split ? debtPaysLeft(d).list.length : 0;
-    toast(d.creditor + (s.isNew ? " added" : done ? " paid off 🎉" : f.pay > 0 ? " · " + fmt(f.pay) + " paid for " + mon : r.cash ? " · " + mon + " payment is now " + fmt(f.paid)
-      : n ? " · " + n + (n === 1 ? " payment" : " payments") + (d.payment * n - d.remaining < 0.05 ? " of " + fmt(d.payment) : ", " + fmt(d.remaining) + " in total")
-      : f.month != null && f.every == null && f.total == null ? " · " + mon + (now.left > 0 ? " is now " + fmt(now.planned) : " skipped") : " saved"), "✓", "Undo", function () {
+    if (s.owes && !(num(d.remaining) > 0) && motionFull()) setTimeout(function () { celebrate("🎉 " + d.creditor + " paid off!"); }, 150);
+    toast(d.creditor + text, "✓", "Undo", function () {
       var k = -1; state.debts.forEach(function (x, j) { if (x.id === d.id) k = j; });
       if (k < 0 || JSON.stringify(state.debts[k]) !== after) { toast("This debt has changed since then, so open ✎ Edit to fix it", "!"); return; }
-      if (undoPay) undoPay(); if (undoFix) undoFix();
-      if (s.isNew) state.debts.splice(k, 1); else state.debts[k] = before;
+      if (undoLog) undoLog();
+      if (i < 0) state.debts.splice(k, 1); else state.debts[k] = before;
       save(); render(); toast("Undone", "↶");
     });
+  }
+  // next = another panel opens right after. Returns false if it can't be saved.
+  function saveDebtEdit(next) {
+    var s = debtEd, i = -1; if (!s || !el("ftDebt") || debtBelowZero()) return false;
+    var f = debtEdForm(s), d = clone(s.d), mon = debtMonName(s.ym), r;
+    if (!f.name) return debtStop("Give this debt a name", el("de_name"));
+    if (!s.isNew && (i = debtPlace(s)) < 0) return false;
+    r = applyDebtEdit(d, s.ym, f);
+    if (r.err) return debtStop(r.err, el(r.box));
+    if (s.isNew && !(num(d.remaining) > 0)) return debtStop("How much is left to pay?", el("de_total"));
+    if (!s.isNew && JSON.stringify(d) === s.json) { closeDebtEdit(next); return true; } // nothing changed
+    var now = debtMonthShown(d, s.ym);
+    keepDebtEdit(s, d, i, s.isNew ? " added" : s.owes && !(num(d.remaining) > 0) ? " paid off 🎉" : f.pay > 0 ? " · " + fmt(f.pay) + " paid for " + mon : r.cash ? " · " + mon + " payment is now " + fmt(f.paid)
+      : f.month != null && f.every == null && f.total == null ? " · " + mon + (now.left > 0 ? " is now " + fmt(now.planned) : " skipped") : " saved", function () {
+      var undoFix = r.cash ? fixDebtCash(d, s.ym, r.cash) : null, undoPay = f.pay > 0 ? logDebtCash(d, s.ym, f.pay, false) : null;
+      return function () { if (undoPay) undoPay(); if (undoFix) undoFix(); };
+    });
+    return true;
+  }
+  /* ---- Split one month's payment (build 120) ----
+     Three questions: over how many months, from when, and how much each month. Below them: what you'll pay in each of those months. */
+  function openDebtSplit(id, ym, from) {
+    if (locked && state.pin) return;
+    var cur = thisMonth(), d = state.debts.filter(function (x) { return x.id === id; })[0]; if (!d) return;
+    if (!validDebtMonth(ym)) ym = cur;
+    closeQuickAdd(true); closeDebtEdit(true);
+    d = clone(d);
+    var was = debtSplitOf(d, ym), old = was ? Object.keys(was.parts).sort() : [], next = ym > cur ? ym : cur, first = was ? old[0] : next, mon = esc(debtMonName(ym)), asks = debtAsks(d, first < ym ? first : ym, ymAdd(next, 61));
+    if (!was && !(asks[ym].left > 0)) { toast("Nothing left to pay for " + debtMonName(ym) + ", so there's nothing to split", "!"); return; }
+    var s = { id: id, ym: ym, d: d, json: JSON.stringify(d), owes: true, split: true, was: was, asks: asks, of: was ? num(was.of) : asks[ym].left, first: first, n: was ? monthsBetweenYm(first, old[old.length - 1]) + 1 : 3, amts: [],
+      show: debtSpShow, type: debtSpType, tap: debtSpTap, save: function () { saveDebtSplit(); } };
+    if (was) s.amts = debtSpSlots(s).filter(function (x) { return !x.ok; }).map(function (x) { return num(was.parts[x.ym]); }); else debtSpShare(s);
+    var made = debtSpSlots(s).filter(function (x) { return x.ok; }).length, firsts = made ? [] : [first, next, nextMonth(next)].filter(function (m, i, a) { return a.indexOf(m) === i; }).sort();
+    function chip(act, k, label) { return '<button type="button" class="qa-chip" data-de="' + act + '" data-k="' + k + '">' + label + '</button>'; }
+    openDebtPanel(s, "Split payment",
+      '<p class="sp-what"><strong>' + esc(d.creditor) + '</strong>' + (was ? mon + "'s payment of <b>" + fmt(s.of) + '</b> is split' + (made ? ', ' + made + ' of ' + old.length + ' paid' : '') : 'Only ' + mon + "'s payment of <b>" + fmt(s.of) + '</b> is split, not your other months') + '.</p>' +
+      '<div class="de-f"><span class="de-l">Split it over how many months?</span><div class="qa-chips" id="de_ns">' + [2, 3, 4, 6, 12].map(function (n) { return chip("n", n, n); }).join("") + chip("n", 0, "Other") +
+        '<input id="de_n" type="number" inputmode="numeric" min="1" max="60" step="1" aria-label="Number of months" value="' + s.n + '"/></div></div>' +
+      (firsts.length ? '<div class="de-f"><span class="de-l">First payment</span><div class="qa-chips" id="de_fs">' + firsts.map(function (m) { return chip("first", m, esc(debtMonName(m))); }).join("") + '</div></div>' : '') +
+      debtBox(s, "each", (made ? "You still pay" : "You pay") + " each month", "") +
+      '<details class="dl-fold sp-more"><summary>Not the same every month?</summary><div id="de_cells" class="de-cells"></div></details>' +
+      '<div id="de_say" class="de-say" aria-live="polite"></div>' + (was ? debtBtn("unsplit", "Remove the split", "linkbtn bgt-del") : ''), from);
+  }
+  // The payments, one a month. ok = paid already, the others have an amount (i = its number).
+  function debtSpSlots(s) {
+    var out = [], i = 0, k, m, a, has;
+    for (k = 0; k < s.n; k++) {
+      m = ymAdd(s.first, k); a = s.asks[m]; has = s.was ? num(s.was.parts[m]) : 0;
+      if (has > 0 && a.paid > 0 && !(a.left > 0)) out.push({ ym: m, ok: true, amt: has }); else out.push({ ym: m, amt: num(s.amts[i]), i: i++ });
+    }
+    return out;
+  }
+  // Another number of months: share out what isn't paid yet.
+  function debtSpShare(s) {
+    var slots = debtSpSlots(s), n = slots.filter(function (x) { return !x.ok; }).length, made = slots.reduce(function (t, x) { return t + (x.ok ? x.amt : 0); }, 0);
+    s.amts = n ? splitEvenly(money(Math.max(0, s.of - made)), n) : [];
+    s.back = s.amts.slice(); // a box you empty goes back to this
+  }
+  function debtSpSame(open) { return open.every(function (y, k) { return Math.abs(y.amt - open[0].amt) < (k && k === open.length - 1 ? open.length / 100 + 0.001 : 0.004); }); } // (the last one has the odd cents)
+  function debtSpShow(x) {
+    var s = debtEd; if (!s) return;
+    var slots = debtSpSlots(s), open = slots.filter(function (y) { return !y.ok; }), d = clone(s.d), cur = thisMonth(), mon = debtMonName(s.ym), same = debtSpSame(open), key = slots.map(function (y) { return y.ym + y.ok; }).join(), html = '', b;
+    var r = applyDebtSplit(d, s.ym, open), last = slots[slots.length - 1].ym, other = s.other || [2, 3, 4, 6, 12].indexOf(s.n) < 0;
+    function fill(b, v) { if (!b || b === x || b.value === v) return; b.value = v; if (x) debtEdFlash(b); }
+    b = el("de_each"); b.placeholder = same ? "0.00" : "not the same"; fill(b, same && open.length ? debtEdNum(s, open[0].amt) : "");
+    if (s.key !== key) {
+      s.key = key;
+      el("de_cells").innerHTML = slots.map(function (y) {
+        var name = esc(ymLabel(y.ym));
+        return y.ok ? '<div class="de-cell"><span>' + name + '</span><b class="pos">✓ ' + y.amt.toFixed(2) + '</b></div>'
+          : '<div class="de-cell"><label for="de_c' + y.i + '">' + name + '</label><input id="de_c' + y.i + '" data-i="' + y.i + '" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" autocomplete="off" value="' + debtEdNum(s, y.amt) + '"/></div>';
+      }).join("");
+    } else open.forEach(function (y) { fill(el("de_c" + y.i), debtEdNum(s, y.amt)); });
+    document.querySelectorAll("#ftDebt .qa-chip").forEach(function (c) {
+      var k = c.getAttribute("data-k"), on = c.getAttribute("data-de") === "first" ? k === s.first : k === "0" ? other : !other && +k === s.n;
+      c.classList.toggle("on", on); c.setAttribute("aria-pressed", on);
+    });
+    b = el("de_n"); b.hidden = !other; if (b !== x) b.value = s.n;
+    if (r.err) { el("de_say").innerHTML = '<p>⚠ ' + esc(r.err) + '</p>'; return; }
+    // What you'll pay, month by month.
+    var m = s.ym >= cur && s.ym < s.first ? s.ym : s.first, asks = debtAsks(d, m, last), by = {}, rows = [], usual = false, now = debtSplitOf(d, s.ym), n, sum, diff;
+    slots.forEach(function (y) { by[y.ym] = y; });
+    for (; m <= last; m = nextMonth(m)) {
+      var y = by[m], part = y ? y.amt : 0, base = y && y.ok ? 0 : money(Math.max(0, asks[m].left - part));
+      if (base > 0.004) usual = true;
+      rows.push({ ym: m, ok: y && y.ok, part: part, base: base, left: asks[m].left });
+    }
+    function plain(v) { return v > 0.004 ? esc(fmt(v).replace(state.currency || "$", "")) : '–'; } // the last column has the S$
+    html = '<table class="sp-table"><thead><tr><th>Month</th>' + (usual ? '<th>Usual</th><th>+ Split</th>' : '') + '<th>' + (usual ? '= ' : '') + 'You pay</th></tr></thead><tbody>' + rows.slice(0, 12).map(function (y) {
+      return '<tr><td>' + (y.ym.slice(0, 4) === cur.slice(0, 4) ? shortMonth(y.ym) : esc(ymLabel(y.ym))) + '</td>' + (usual ? '<td>' + plain(y.base) + '</td><td>' + plain(y.part) + '</td>' : '') + '<td>' + (y.ok ? '<span class="pos">✓ ' + fmt(y.part) + '</span>' : y.left > 0 ? fmt(y.left) : 'Nothing') + '</td></tr>';
+    }).join("") + '</tbody></table>' + (rows.length > 12 ? '<p>… and so on, until ' + esc(ymLabel(last, true)) + '.</p>' : '');
+    n = now ? Object.keys(now.parts).length : 1; sum = now ? Object.keys(now.parts).reduce(function (t, k) { return money(t + now.parts[k]); }, 0) : open[0].amt; diff = money(sum - s.of);
+    html += '<p>' + n + (n === 1 ? ' payment' : ' payments') + ', ' + fmt(sum) + ' in total' + (diff > 0 ? ": that's " + fmt(diff) + ' on top of the ' + fmt(s.of) + ', like a bank fee.' : diff < 0 ? ": that's " + fmt(-diff) + ' less than the ' + fmt(s.of) + '.' : '.') + '</p>' +
+      (s.ym < cur ? '<p>' + esc(mon) + ' then no longer shows as unpaid.</p>' : '');
+    el("de_say").innerHTML = html;
+  }
+  function debtSpType(x, k) {
+    var s = debtEd, v = x.value === "" ? null : money(Math.max(0, num(x.value))), i = x.getAttribute("data-i");
+    s.touched = true;
+    if (k === "n") { s.other = true; if (!(v >= 1)) return; s.n = Math.min(60, Math.round(v)); debtSpShare(s); }
+    else if (k === "each") s.amts = v === null ? s.back.slice() : s.amts.map(function () { return v; });
+    else if (i !== null) s.amts[+i] = v === null ? num(s.back[+i]) : v;
+    debtSpShow(x);
+  }
+  function debtSpTap(b, act) {
+    var s = debtEd, k = b.getAttribute("data-k");
+    if (act === "cancel") { closeDebtEdit(); return; }
+    if (act === "save" || act === "unsplit") { saveDebtSplit(act === "unsplit"); return; }
+    if (motionOK()) { b.classList.remove("ft-chip-pick"); void b.offsetWidth; b.classList.add("ft-chip-pick"); }
+    s.touched = true;
+    if (act === "first") s.first = k; else if (+k) { s.n = +k; s.other = false; debtSpShare(s); } else s.other = true;
+    debtSpShow(b);
+    if (act === "n" && s.other) el("de_n").focus();
+  }
+  function saveDebtSplit(off) {
+    var s = debtEd, d, i, r, slots, open, now, n, mon; if (!s || !el("ftDebt") || (!off && debtBelowZero())) return;
+    slots = debtSpSlots(s); open = slots.filter(function (y) { return !y.ok; }); mon = debtMonName(s.ym);
+    if (!off && s.was && JSON.stringify(slots.reduce(function (o, y) { if (y.amt > 0) o[y.ym] = y.amt; return o; }, {})) === JSON.stringify(s.was.parts)) { closeDebtEdit(); return; } // nothing changed
+    i = debtPlace(s); if (i < 0) return;
+    d = clone(s.d); r = applyDebtSplit(d, s.ym, off ? null : open);
+    if (r.err) { debtStop(r.err, el(r.box)); return; }
+    now = debtSplitOf(d, s.ym); n = now ? Object.keys(now.parts) : [];
+    keepDebtEdit(s, d, i, " · " + mon + (off ? " is no longer split" : n.length > 1 ? " split into " + n.length + " payments" + (open.length === slots.length && debtSpSame(open) ? " of " + fmt(open[0].amt) : "")
+      : n.length ? "'s payment moved to " + debtMonName(n[0]) : " is now " + fmt(debtMonthShown(d, s.ym).planned)));
   }
   function debtScheduleRange() {
     var cur = ymOfDate(new Date(today() + "T00:00:00"));
@@ -3056,12 +3217,13 @@
       '<div class="mini">Months to show</div><div class="dl-acts" style="margin-top:4px">' + [3, 5, 6, 12].map(function (k) { return '<button class="btn ghost sm" data-act="debtSchedN" data-k="' + k + '">' + k + ' mo</button>'; }).join("") + '</div>' +
       '<div class="pt-range"><label class="field"><span>From</span><input id="sch_from" type="month" value="' + data.from + '" min="' + cur + '"/></label><label class="field"><span>To</span><input id="sch_to" type="month" value="' + data.to + '" min="' + data.from + '"/></label></div></details>';
 
-    var rows = data.months.map(function (m) {
+    var cuts = false, rows = data.months.map(function (m) {
       var isCur = m.ym === cur;
       // Build 119: an amount here opens the same edit panel as on the debt's own line, for that month.
       var list = m.rows.length ? '<ul class="pt-rows">' + m.rows.map(function (r) {
-        var d = r.d, own = r.planned && !d.split && Math.abs(num(debtMonthBase(d, m.ym).fixed) - num(d.payment)) > 0.004;
-        return '<li><button type="button" data-act="debtEdit" data-id="' + esc(d.id) + '" data-k="' + m.ym + '" aria-label="Edit ' + esc(d.creditor) + ' for ' + esc(ymLabel(m.ym, true)) + '"><span>' + esc(d.creditor) + (own ? ' <span title="Changed for this month">📌</span>' : '') +
+        var d = r.d, cut = debtSplitPart(d, m.ym) > 0, own = !cut && r.planned && Math.abs(num(debtMonthBase(d, m.ym).fixed) - num(d.payment)) > 0.004;
+        if (cut) cuts = true;
+        return '<li><button type="button" data-act="debtEdit" data-id="' + esc(d.id) + '" data-k="' + m.ym + '" aria-label="Edit ' + esc(d.creditor) + ' for ' + esc(ymLabel(m.ym, true)) + '"><span>' + esc(d.creditor) + (own ? ' <span title="Changed for this month">📌</span>' : cut ? ' <span title="Has a split payment in it">✂</span>' : '') +
           (r.after <= 0.005 ? ' <span title="Last payment">🎉</span>' : '') + (r.note ? ' <span class="mini">· ' + esc(r.note) + '</span>' : '') + '</span><strong>' + fmt(r.pay) + '</strong></button></li>';
       }).join("") + '</ul>' : '<span class="mini">Nothing due</span>';
       var gap = "";
@@ -3093,7 +3255,7 @@
     var takeaway = take ? '<div style="margin-top:12px;padding:14px 16px;border-radius:14px;border:1px solid rgba(52,211,153,.35);background:rgba(52,211,153,.07);display:flex;gap:14px;align-items:flex-start">' +
       '<div style="font-size:26px;line-height:1">💡</div><div><div style="font-weight:800;color:var(--green);letter-spacing:.3px;margin-bottom:3px">KEY TAKEAWAY</div><div>' + take + '</div></div></div>' : '';
 
-    return '<div class="panel"><p class="mini" style="margin:0">What each month asks for, interest included. <strong>Tap an amount to change it.</strong> 📌 = only that month is different · 🎉 = last payment.</p>' +
+    return '<div class="panel"><p class="mini" style="margin:0">What each month asks for, interest included. <strong>Tap an amount to change it.</strong> 📌 = only that month is different · ' + (cuts ? '✂ = has a split payment in it · ' : '') + '🎉 = last payment.</p>' +
       head +
       (noPay.length ? '<div class="hint">💡 ' + noPay.map(function (d) { return esc(d.creditor); }).join(", ") + ' ' + (noPay.length === 1 ? "has" : "have") + ' no monthly payment, so ' + (noPay.length === 1 ? "it isn't" : "they aren't") + ' in this plan. Tap ✎ Edit on ' + (noPay.length === 1 ? "it" : "them") + ' above to add one.</div>' : '') +
       table + summary + takeaway + '</div>';
@@ -3322,7 +3484,10 @@
     var unpay = paid > 0 ? '<button type="button" class="btn ghost sm' + (part ? '' : ' dl-btn') + '" data-act="debtUnpay" data-id="' + id + '" data-k="' + paid + '" data-c="' + m + '" aria-label="Mark ' + name + ' unpaid for ' + mon + '">↶ Unpaid</button>' : '';
     // Build 113: the button says what it DOES ("Mark as paid"), so it can't be mistaken for "already paid".
     var pay = toPay ? '<button type="button" class="btn sm dl-btn dl-pay" data-act="debtPayMonth" data-id="' + id + '" data-k="' + m + '" data-amt="' + x.amount + '" aria-label="Mark ' + name + ' as paid for ' + mon + '">' + (part ? 'Mark rest paid' : 'Mark as paid') + '</button>' : '';
-    var foot = '<div class="dl-foot">' + (x.brief ? '<span class="mini">For ' + esc(ymLabel(m, true)) + '</span>' : '<button type="button" class="btn ghost sm dl-edit"' + edit + ' aria-label="Edit ' + name + '">✎ Edit</button>') + (part ? '' : unpay) + pay + '</div>';
+    // Build 120: ✂ = pay this month's payment in several goes.
+    var key = toPay && !x.brief ? debtSplitKey(d, m, x.amount) : '';
+    var cut = key ? '<button type="button" class="btn ghost sm" data-act="debtSplit" data-id="' + id + '" data-k="' + key + '" aria-label="Split ' + name + "'s payment for " + esc(ymMonthName(key)) + '">✂ Split</button>' : '';
+    var foot = '<div class="dl-foot">' + (x.brief ? '<span class="mini">For ' + esc(ymLabel(m, true)) + '</span>' : '<span class="dl-tools"><button type="button" class="btn ghost sm dl-edit"' + edit + ' aria-label="Edit ' + name + '">✎ Edit</button>' + cut + '</span>') + (part ? '' : unpay) + pay + '</div>';
     return '<article class="dl' + (pageDebt.moved === d.id + "|" + m ? ' ft-new' : '') + '" data-kind="' + kind + '" aria-label="' + name + '">' +
       '<div class="dl-top"' + edit + '><h3>' + (done ? '<span class="pos">✓</span> ' : '') + name + (x.showMonth ? ' <span class="mini">' + esc(ymLabel(m)) + '</span>' : '') + '</h3>' +
         (x.amount == null ? '' : '<strong class="' + (done ? 'pos' : kind === "late" ? 'neg' : '') + '">' + fmt(x.amount) + '</strong>') + '</div>' +
@@ -3350,13 +3515,13 @@
     var month = debtMonthOverview(ym, ahead[ym]);
     // The small print under a debt's name: its whole balance and when it's finished (not this month's amount).
     function about(d, info, row) {
-      var end = ends[d.id], t = [], from = d.split || d.startYm, starts = from && from > ym && !(info.planned > 0), no = debtSplitNo(d, ym);
-      if (no) t.push(no);
+      var end = ends[d.id], t = [], cut = debtSplitNote(d, ym, info.planned), starts = !cut && d.startYm && d.startYm > ym && !(info.planned > 0);
+      if (cut) t.push('✂ ' + esc(cut));
       if (!(num(d.remaining) > 0)) t.push('Paid off 🎉');
       else if (ym > nowYm && end && end < ym && !lateKey[d.id]) t.push('finished by ' + esc(ymLabel(end)) + ' 🎉'); // not while it's still behind
       else if (!row) t.push(fmt(d.remaining) + ' left in total');
       else if (row.after > 0.005) t.push(fmt(row.after) + ' left after this');
-      if (starts) t.push('starts ' + esc(ymLabel(from)));
+      if (starts) t.push('starts ' + esc(ymLabel(d.startYm)));
       if (end === ym) t.push('last payment 🎉'); else if (end > ym) t.push('ends ' + esc(ymLabel(end)));
       if (info.extra > 0) t.push('<span class="pos">' + fmt(info.extra) + ' extra</span>');
       if (info.note) t.push('📝 ' + esc(info.note));
@@ -3365,7 +3530,6 @@
     function fold(key, label, inner) { return '<details class="dl-fold" data-keep="' + key + '"' + (keepDetails.open[key] ? ' open' : '') + '><summary>' + label + '</summary>' + inner + '</details>'; }
     function firstThree(lines, key) { return lines.slice(0, 3).join("") + (lines.length > 3 ? fold(key, 'Show ' + (lines.length - 3) + ' more', lines.slice(3).join("")) : ''); }
     function oldestFirst(a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : a.i - b.i; }
-    function shortMonth(m) { return esc(new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString(undefined, { month: "short" })); }
     // Build 107: months before this one that were never ticked get their own list, so this month's numbers are only
     // this month's — and nothing unpaid from last month is hidden. Build 117: it sits above the month's own card.
     var od = [], lateSum = 0, lateYm = {}, lateKey = {}, late = '';
@@ -3374,9 +3538,9 @@
     var lateOne = Object.keys(lateYm).length === 1, lateFrom = od.length ? esc(lateOne ? ymMonthName(od[0].ym) : 'before') : '';
     if (ym === nowYm) {
       var lateLines = od.map(function (x) {
-        var no = debtSplitNo(x.d, x.ym);
-        return debtLine({ d: x.d, ym: x.ym, kind: "late", amount: x.due, paid: debtMonthBase(x.d, x.ym).paid, showMonth: !lateOne,
-          about: (no ? no + ' · ' : '') + fmt(x.d.remaining) + ' left in total' + (x.due >= money(x.d.remaining) ? ' · last payment 🎉' : '') });
+        var paid = debtMonthBase(x.d, x.ym).paid, cut = debtSplitNote(x.d, x.ym, money(paid + x.due));
+        return debtLine({ d: x.d, ym: x.ym, kind: "late", amount: x.due, paid: paid, showMonth: !lateOne,
+          about: (cut ? '✂ ' + esc(cut) + ' · ' : '') + fmt(x.d.remaining) + ' left in total' + (x.due >= money(x.d.remaining) ? ' · last payment 🎉' : '') });
       });
       // Build 113: earlier months marked paid TODAY stay in this box with ↶ Unpaid, so a wrong tap is easy to fix
       // (before, the row vanished and the fix was on that month's own page).
@@ -5602,6 +5766,7 @@
       save(); render();
     },
     debtEdit: function (e) { openDebtEdit(e.id, e.k, e.el); }, // no id = "+ Add debt"
+    debtSplit: function (e) { openDebtSplit(e.id, e.k, e.el); },
     debtSchedN: function (e) {
       var rg = debtScheduleRange(), to = rg.from, n = num(e.k) || 6;
       for (var i = 1; i < n; i++) to = nextMonth(to);
