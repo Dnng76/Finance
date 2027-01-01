@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finance Tracker · build 120</title>
+<title>Finance Tracker · build 121</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <meta name="theme-color" content="#0b1120" />
@@ -911,8 +911,31 @@
   #ftDebt .dl-fold { border-top: 1px solid var(--sf-line); }
   #ftDebt .dl-fold .progress { margin: 8px 0; }
   #ftDebt .bgt-del { min-height: 44px; border-top: 1px solid var(--sf-line); width: 100%; font-size: 14px; }
+  #ftDebt .de-reset { color: var(--accent); }
   .de-auto { animation: deauto .8s ease; }
   @keyframes deauto { from { background: rgba(45,212,191,.38); } }
+  /* Build 121: History & undo */
+  .app-tools .sync-badge { min-width: 0; flex: 0 1 auto; }
+  .app-tools .sync-badge [data-sync-label] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-tools .toolbar { flex: none; }
+  #ftHistory .sheet-card { width: min(520px, calc(100% - 32px)); padding-top: 0; outline: 0; }
+  #ftHistory .qk-head { position: sticky; top: 0; z-index: 2; margin: 0 -18px 14px; padding: 14px 18px 12px; background: var(--bg2); border-bottom: 1px solid var(--sf-line); }
+  #ftHistory .qk-head [data-h="close"] { justify-self: start; min-height: 40px; }
+  .hs-last { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 58px; padding: 10px 14px; }
+  .hs-last span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; opacity: .85; }
+  .hs-day { margin: 18px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .hs-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--sf-line); }
+  .hs-ico { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--panel2); font-size: 16px; }
+  .hs-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+  .hs-main strong { font-size: 14.5px; }
+  .hs-main .mini { margin: 0; }
+  .hs-time { opacity: .75; }
+  .hs-row button.btn.sm { flex: none; min-height: 40px; }
+  .hs-row.off .hs-ico, .hs-row.off strong, .hs-row.off .mini:not(.hs-time) { opacity: .5; }
+  .hs-row.off strong { text-decoration: line-through; }
+  .hs-more { width: 100%; margin-top: 14px; }
+  .hs-foot { margin: 16px 0 0; }
+  @media (max-width: 760px) { #ftHistory .sheet-card { width: 100%; } }
   @media (min-width: 761px) { #ftDebt .sheet-card { top: 5%; max-height: 90%; } }
   @media (max-width: 760px) {
     #ftDebt .sheet-card { width: 100%; }
@@ -970,7 +993,7 @@
 "use strict";
 (function () {
   var STORAGE_KEY = "financeTracker_v1";
-  var VERSION = "build 120 · split one month's payment";
+  var VERSION = "build 121 · history & undo";
   var COLORS = ["#2dd4bf","#38bdf8","#a78bfa","#fbbf24","#f87171","#34d399","#fb7185","#60a5fa","#f472b6","#facc15"];
   var CATEGORIES = ["Salary","Freelance","Gift","Food","Rent","Utilities","Transport","Shopping","Entertainment","Subscriptions","Health","Debt","Savings","Other"];
   var CATMETA = {
@@ -1061,19 +1084,339 @@
   function isManuallyLocked() { try { return localStorage.getItem("ft_locked") === "1"; } catch (e) { return false; } }
   function setManualLock(on) { try { if (on) localStorage.setItem("ft_locked", "1"); else localStorage.removeItem("ft_locked"); } catch (e) {} }
   function saveLocal() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); localSaveError = ""; }
-    catch (e) { localSaveError = "Device storage is full or unavailable. Export a backup before closing."; }
+    var raw = JSON.stringify(state);
+    try { localStorage.setItem(STORAGE_KEY, raw); localSaveError = ""; }
+    catch (e) {
+      // Your data matters more than the history: make room by dropping that, and try once more.
+      try { histWipe(); localStorage.setItem(STORAGE_KEY, raw); localSaveError = ""; }
+      catch (e2) { localSaveError = "Device storage is full or unavailable. Export a backup before closing."; }
+    }
+    histBase = raw; // also after a sync from another device, so its changes never show up as yours
     updateSyncIndicators();
   }
   // Every real edit is time-stamped, so sync can tell "my newer unsynced change" from "an older cloud copy".
   var booting = true;
   function syncTs(k) { try { return num(localStorage.getItem(k)); } catch (e) { return 0; } }
   function setSyncTs(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
-  function save() {
+  function save(how) {
     if (!booting) setSyncTs("ft_localTs", Date.now());
+    try { histNote(how); } catch (e) {} // the history must never stop a save
     saveLocal(); cloudPush();
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  /* ---------- History & undo (build 121) ----------
+     Every save is compared with the one before; what changed is kept as a small "before / after" list on this device only
+     (ft_history, not synced). Undo puts "before" back, but only where "after" is still in place, so it never overwrites
+     something newer. Account balances go back by the difference, because every later transaction moves them too.
+     Entry: { i, t, p: [parts], u: undone, a: logged by the app itself, k: "typing" | "import", x: too big to undo }.
+     Parts: { l: list, id, b, a, n: place } a whole item · { l, id, f: { field: {b, a} } } some of its fields
+            { l, o: {b, a} } the order · { k: key, f } fields of a setting · { k, b, a } a single setting. */
+  var HIST_KEY = "ft_history", HIST_MAX = 100, HIST_SIZE = 250000;
+  var HIST_LISTS = ["debts", "recurring", "subscriptions", "goals", "trading.trades", "leave.entries", "budgetGroups", "transactions", "accounts"];
+  var HIST_WHOLE = { debts: 1, transactions: 1 }; // all their numbers belong together
+  var HIST_SKIP = { nwHistory: 1, wrapSeen: 1, yearSeen: 1, lastBackup: 1, pin: 1, hideOnOpen: 1 };
+  var histBase = "", histAll = null, histMute = false;
+  function histLoad() {
+    if (histAll) return histAll;
+    try { histAll = JSON.parse(localStorage.getItem(HIST_KEY)); } catch (e) {}
+    if (!Array.isArray(histAll)) histAll = [];
+    return histAll = histAll.filter(function (en) { return en && en.i && Array.isArray(en.p); });
+  }
+  function histWipe() { histAll = []; try { localStorage.removeItem(HIST_KEY); } catch (e) {} }
+  function histStore() {
+    var all = histLoad(), raw;
+    while (all.length > HIST_MAX) all.shift();
+    raw = JSON.stringify(all);
+    while (raw.length > HIST_SIZE && all.length > 1) { all.shift(); raw = JSON.stringify(all); }
+    try { localStorage.setItem(HIST_KEY, raw); } catch (e) { try { localStorage.removeItem(HIST_KEY); } catch (e2) {} }
+  }
+  function histSame(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+    var ka = Object.keys(a), kb = Object.keys(b);
+    return ka.length === kb.length && ka.every(function (k) { return Object.prototype.hasOwnProperty.call(b, k) && histSame(a[k], b[k]); });
+  }
+  function histIsObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
+  function histGetList(s, l) { var p = l.split("."), x = s[p[0]]; return p[1] ? (x || {})[p[1]] : x; }
+  function histFind(list, id) { for (var i = 0; i < (list || []).length; i++) if (list[i] && list[i].id === id) return i; return -1; }
+  function histIds(list) { // null = some have no id of their own
+    var seen = {}, ok = Array.isArray(list) && list.every(function (x) { var k = x && x.id; if (!k || seen["_" + k]) return false; return seen["_" + k] = true; });
+    return ok ? list.map(function (x) { return x.id; }) : null;
+  }
+  function histFields(was, now, skip) {
+    var f = {}, n = 0;
+    Object.keys(Object.assign({}, was, now)).forEach(function (k) {
+      if (k === skip || histSame(was[k], now[k])) return;
+      if (was[k] == null && (!now[k] || (typeof now[k] === "object" && !Object.keys(now[k]).length))) return; // only an empty box added
+      f[k] = {}; n++;
+      if (was[k] !== undefined) f[k].b = was[k];
+      if (now[k] !== undefined) f[k].a = now[k];
+    });
+    return n ? f : null;
+  }
+  function histDiff(was, now) {
+    var out = [], inside = {};
+    HIST_LISTS.forEach(function (l) {
+      var p = l.split("."), A = histGetList(was, l) || [], B = histGetList(now, l) || [], ia = histIds(A), ib = histIds(B), at = {};
+      if (p[1]) inside[p[0]] = p[1];
+      if (!ia || !ib) { if (!histSame(A, B)) out.push({ l: l, all: 1, b: A, a: B }); return; }
+      A.forEach(function (x) { at["_" + x.id] = x; });
+      B.forEach(function (x, i) {
+        var o = at["_" + x.id], f; delete at["_" + x.id];
+        if (!o) out.push({ l: l, id: x.id, a: x, n: i });
+        else if (HIST_WHOLE[l]) { if (!histSame(o, x)) out.push({ l: l, id: x.id, b: o, a: x }); }
+        else if ((f = histFields(o, x))) out.push({ l: l, id: x.id, f: f });
+      });
+      A.forEach(function (x, i) { if (at["_" + x.id]) out.push({ l: l, id: x.id, b: x, n: i }); });
+      if (l !== "transactions" && ia.length === ib.length && ia.join() !== ib.join() && ia.slice().sort().join() === ib.slice().sort().join()) out.push({ l: l, o: { b: ia, a: ib } });
+    });
+    Object.keys(Object.assign({}, was, now)).forEach(function (k) {
+      if (HIST_SKIP[k] || HIST_LISTS.indexOf(k) >= 0) return;
+      var f;
+      if (histIsObj(was[k]) && histIsObj(now[k])) { if ((f = histFields(was[k], now[k], inside[k]))) out.push({ k: k, f: f }); }
+      else if (!histSame(was[k], now[k])) { f = { k: k }; if (was[k] !== undefined) f.b = was[k]; if (now[k] !== undefined) f.a = now[k]; out.push(f); }
+    });
+    return out;
+  }
+  function histMoves(p, k) { return p.l === "accounts" && k === "balance"; } // a balance: goes by the difference
+  // Are these parts exactly the way back of entry en? (the Undo in a message at the bottom does its own work)
+  function histIsBack(en, parts) {
+    return en.p.length === parts.length && en.p.every(function (x) {
+      return parts.some(function (y) {
+        if (x.l !== y.l || x.id !== y.id || x.k !== y.k || !x.f !== !y.f || !x.o !== !y.o) return false;
+        if (x.o) return histSame(x.o.b, y.o.a) && histSame(x.o.a, y.o.b);
+        if (!x.f) return histSame(x.b, y.a) && histSame(x.a, y.b);
+        var ks = Object.keys(x.f);
+        return ks.length === Object.keys(y.f).length && ks.every(function (k) {
+          if (!y.f[k]) return false;
+          if (histMoves(x, k)) return Math.abs(num(x.f[k].a) - num(x.f[k].b) + num(y.f[k].a) - num(y.f[k].b)) < 0.006;
+          return histSame(x.f[k].b, y.f[k].a) && histSame(x.f[k].a, y.f[k].b);
+        });
+      });
+    });
+  }
+  function histNote(how) {
+    if (!histBase || histMute) return;
+    var raw = JSON.stringify(state); if (raw === histBase) return;
+    var all = histLoad(), now = Date.now(), last = all[all.length - 1], i, en;
+    var parts = histDiff(JSON.parse(histBase), JSON.parse(raw)); if (!parts.length) return;
+    for (i = all.length - 1; i >= 0 && i > all.length - 6 && !booting; i--) {
+      if (all[i].u || all[i].a || all[i].x || now - all[i].t > 20000 || !histIsBack(all[i], parts)) continue;
+      all[i].u = 1; histStore(); return;
+    }
+    // Typing in a box saves with every key: keep that as one change.
+    if (how === "typing" && last && last.k === "typing" && !last.u && now - last.t < 60000 && parts.length === 1 && last.p.length === 1 && parts[0].k === last.p[0].k && parts[0].f && last.p[0].f &&
+      Object.keys(parts[0].f).join() === Object.keys(last.p[0].f).join()) {
+      Object.keys(parts[0].f).forEach(function (k) { last.p[0].f[k].a = parts[0].f[k].a; });
+      last.t = now; histStore(); return;
+    }
+    en = { i: uid(), t: now, p: parts };
+    if (booting) en.a = 1;
+    if (how) en.k = how;
+    if (JSON.stringify(en).length > HIST_SIZE * 0.8) { en.p = []; en.x = 1; }
+    all.push(en); histStore();
+  }
+  // Undo (dir -1) or redo (dir 1). Looks at everything first and returns why not, or "" when it's done.
+  function histApply(en, dir) {
+    var from = dir < 0 ? "a" : "b", to = dir < 0 ? "b" : "a", no = "", later = histLoad();
+    function stop(t) { no = no || t; }
+    function same(cur, x) {
+      cur = cur === undefined ? cur : clone(cur);
+      if (histIsObj(cur) && histIsObj(x)) { x = clone(x); ["loggedThrough", "lastApplied"].forEach(function (k) { delete cur[k]; delete x[k]; }); } // the app moves these itself
+      return histSame(cur, x);
+    }
+    later = later.slice(later.indexOf(en) + 1).filter(function (x) { return !x.u; });
+    en.p.forEach(function (p) {
+      var list, i, cur;
+      if (p.o) return;
+      if (p.k) {
+        if (p.f) Object.keys(p.f).forEach(function (k) { if (!same((state[p.k] || {})[k], p.f[k][from])) stop("again"); });
+        else if (!same(state[p.k], p[from])) stop("again");
+        return;
+      }
+      list = histGetList(state, p.l);
+      if (p.all) { if (!same(list || [], p[from])) stop("again"); return; }
+      i = histFind(list, p.id); cur = i < 0 ? undefined : list[i];
+      if (!p.f) { if (p[from] === undefined ? !!cur : !cur || !same(cur, p[from])) stop("again"); return; }
+      if (!cur) { stop(p.l === "accounts" ? "account" : "again"); return; }
+      Object.keys(p.f).forEach(function (k) {
+        if (!histMoves(p, k)) { if (!same(cur[k], p.f[k][from])) stop("again"); return; }
+        // A balance you typed yourself: not if you typed it again after this.
+        if (histSetsBalance(en) && later.some(function (x) { return histSetsBalance(x) && x.p.some(function (q) { return q.l === "accounts" && q.id === p.id && q.f && q.f.balance; }); })) stop("again");
+      });
+    });
+    if (no) return no;
+    function put(obj, k, v) { if (v === undefined) delete obj[k]; else obj[k] = clone(v); }
+    en.p.forEach(function (p) {
+      var list, i, cur;
+      if (p.k) {
+        if (!p.f) { put(state, p.k, p[to]); return; }
+        if (!histIsObj(state[p.k])) state[p.k] = {};
+        Object.keys(p.f).forEach(function (k) { put(state[p.k], k, p.f[k][to]); });
+        return;
+      }
+      list = histGetList(state, p.l);
+      if (!Array.isArray(list)) { list = []; i = p.l.split("."); if (i[1]) (state[i[0]] = state[i[0]] || {})[i[1]] = list; else state[p.l] = list; }
+      if (p.all) { list.splice.apply(list, [0, list.length].concat(clone(p[to]))); return; }
+      if (p.o) { cur = p.o[to]; list.sort(function (x, y) { return cur.indexOf(x.id) - cur.indexOf(y.id); }); return; }
+      i = histFind(list, p.id);
+      if (p.f) Object.keys(p.f).forEach(function (k) {
+        if (histMoves(p, k)) list[i][k] = money(num(list[i][k]) + num(p.f[k][to]) - num(p.f[k][from])); else put(list[i], k, p.f[k][to]);
+      });
+      else if (p[to] === undefined) list.splice(i, 1);
+      else if (i < 0) list.splice(Math.min(num(p.n), list.length), 0, clone(p[to]));
+      else list[i] = clone(p[to]);
+    });
+    return "";
+  }
+  function histSetsBalance(en) { return !en.p.some(function (p) { return p.l === "transactions"; }) && en.p.some(function (p) { return p.l === "accounts" && p.f && p.f.balance; }); }
+  function histGo(id, dir) {
+    var en = histLoad().filter(function (x) { return x.i === id; })[0]; if (!en || en.a || en.x || !en.u !== (dir < 0)) return;
+    var s = histSay(en), no = histApply(en, dir);
+    if (no) {
+      toast(no === "account" ? "Can't do that: the account is gone" : "“" + s.title + "” was changed again after this. " + (dir < 0 ? "Undo the newer change first." : "So it can't be put back."), "!", null, null, 3800);
+      return;
+    }
+    if (dir < 0) en.u = 1; else delete en.u;
+    histMute = true;
+    try { save(); } finally { histMute = false; }
+    histStore();
+    // An Undo still showing at the bottom belongs to how things were before.
+    document.querySelectorAll("#ftToasts .has-undo").forEach(function (t) { t.remove(); });
+    editTxId = editTradeId = editGoalId = editAccountId = editBudgetId = editLeaveId = null;
+    render();
+    toast((dir < 0 ? "Undone · " : "Done again · ") + s.title, dir < 0 ? "↶" : "↷"); // its row in the list has the way back
+  }
+  // What an entry says: { icon, title, text }. Written from the numbers each time, so hidden amounts stay hidden.
+  function histSay(en) {
+    var by = {}, L = HIST_LISTS.slice(), i, p, a, b, it, got;
+    en.p.forEach(function (x) { var k = x.l || x.k; (by[k] = by[k] || []).push(x); });
+    function to(x, y) { return fmt(num(x)) + " → " + fmt(num(y)); }
+    function day(d) { var x = localDateFromYmd(d); return x ? x.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "–"; }
+    function acc(id) { return id ? accountName(id) : ""; }
+    var NAMES = { name: "name", amount: "amount", target: "target", deadline: "deadline", limit: "limit", manual: "spent", balance: "balance", day: "day", date: "date", note: "note", symbol: "symbol", result: "result", cycle: "cycle", nextDate: "next date", days: "days", type: "type", emoji: "icon", account: "account", from: "dates", to: "dates", subs: "sub-budgets", plans: "savings plan" };
+    var MONEY = /^(amount|target|limit|manual|balance|current|cashSaved|giftSaved|monthlyExpenses|startBalance|expense|assets|invest|openingBalance|spendLimit|debtBudget|roadmapSave|trading)$/;
+    function fields(f) {
+      var out = [], other = [];
+      Object.keys(f).forEach(function (k) {
+        if (/^(current|cashSaved|giftSaved)$/.test(k) && k !== "current" && f.current) return;
+        if (k === "autoLog") out.push(f[k].a ? "logs itself now" : "no longer logs itself");
+        else if (k === "paid") out.push(f[k].a ? "paid in cash" : "owed again");
+        else if (MONEY.test(k)) out.push((NAMES[k] && k !== "amount" && k !== "balance" ? NAMES[k] + " " : "") + to(f[k].b, f[k].a));
+        else if (NAMES[k] && other.indexOf(NAMES[k]) < 0) other.push(NAMES[k]);
+      });
+      if (other.length) out.push(other.join(", ") + " changed");
+      return out.slice(0, 3).join(" · ") || "changed";
+    }
+    if (en.x) return { icon: "📦", title: en.k === "import" ? "Backup restored" : "Big change", text: "too big to undo here" };
+    if (en.k === "import") return { icon: "📦", title: "Backup restored", text: "Undo brings your earlier data back (not photos)" };
+    if (by.debts && !by.debts[0].o && !by.debts[0].all) return histSayDebt(by.debts[0], to);
+    if (en.a) L = ["transactions"].concat(L);
+    for (i = 0; i < L.length; i++) {
+      got = by[L[i]]; if (!got) continue;
+      p = got[0]; a = p.a; b = p.b; it = a || b || histFind(histGetList(state, p.l), p.id);
+      if (typeof it === "number") it = it < 0 ? {} : histGetList(state, p.l)[it];
+      var icon = { debts: "💳", recurring: "🔁", subscriptions: "🧾", goals: "🎯", "trading.trades": "📈", "leave.entries": "🌴", budgetGroups: "📁", accounts: "🏦" }[p.l];
+      var many = { debts: "Debts", recurring: "Recurring items", subscriptions: "Subscriptions", goals: "Goals", "trading.trades": "Trades", "leave.entries": "Leave", budgetGroups: "Budget groups", transactions: "Transactions", accounts: "Accounts" }[p.l];
+      if (p.o) return { icon: icon, title: many, text: "order changed" };
+      if (p.all) return { icon: icon || "💸", title: many, text: "changed" };
+      if (p.l === "transactions") {
+        if (got.length > 1) return { icon: "💸", title: got.length + " transactions", text: en.a ? "logged by themselves" : "changed" };
+        var tx = (it.type === "income" ? "Income " : "Spent ") + fmt(it.amount), ch = [];
+        if (a && b) {
+          if (a.type !== b.type) ch.push(a.type === "income" ? "now income" : "now a spend");
+          if (num(a.amount) !== num(b.amount)) ch.push(to(b.amount, a.amount));
+          if (a.category !== b.category) ch.push(b.category + " → " + a.category);
+          if (a.date !== b.date) ch.push(day(b.date) + " → " + day(a.date));
+          if ((a.account || "") !== (b.account || "")) ch.push("account changed");
+          if ((a.note || "") !== (b.note || "")) ch.push("note changed");
+          tx = ch.slice(0, 3).join(" · ") || "changed";
+        } else tx = (a ? tx : "Deleted · " + tx.charAt(0).toLowerCase() + tx.slice(1)) + (acc(it.account) ? (it.type === "income" ? " to " : " from ") + acc(it.account) : "");
+        return { icon: catMeta(it.category).e, title: (it.note || "").replace(/ ?\((recurring|subscription)\)$/, "") || it.category || "Transaction", text: tx + (en.a ? " · logged by itself" : "") };
+      }
+      if (p.l === "accounts" && got.length > 1 && got.every(function (x) { return x.f && x.f.balance; })) {
+        var mv = got.map(function (x) { return { n: accountName(x.id) || "account", d: money(num(x.f.balance.a) - num(x.f.balance.b)) }; }).sort(function (x, y) { return x.d - y.d; });
+        if (mv.length === 2 && Math.abs(mv[0].d + mv[1].d) < 0.006) return { icon: "🔄", title: "Transfer", text: fmt(mv[1].d) + " · " + mv[0].n + " → " + mv[1].n };
+        return { icon: "🏦", title: "Account balances", text: mv.length + " changed" };
+      }
+      var nm = p.l === "leave.entries" ? "Leave " + day(it.from) + (it.to && it.to !== it.from ? " – " + day(it.to) : "") : it.name || it.symbol || it.note || it.category || many;
+      if (p.f) return { icon: icon, title: nm, text: fields(p.f) };
+      var v = num(it.amount != null ? it.amount : it.target != null ? it.target : it.balance != null ? it.balance : it.limit);
+      return { icon: icon, title: nm, text: (a ? "added" : "deleted") + (v ? " · " + fmt(v) : "") };
+    }
+    var KEYS = { openingBalance: ["💰", "Current balance"], spendLimit: ["💸", "Monthly spending limit"], currency: ["💱", "Currency"], paceTarget: ["📅", "Days left"], accountMode: ["🏦", "How your balance is counted"], debtBudget: ["💵", "Monthly budget for debts"],
+      debtLogTx: ["💳", "Where debt payments come from"], debtAccount: ["💳", "Where debt payments come from"], tabOrder: ["📑", "Page order"], hiddenTabs: ["📑", "Hidden pages"], roadmapSave: ["🗺", "Roadmap savings"], fcSpend: ["📈", "Forecast"],
+      payday: ["💰", "Payday"], emergency: ["🛡", "Emergency fund"], fire: ["🔥", "Freedom plan"], leave: ["🌴", "Leave settings"], targets: ["🎯", "Targets"], debtFree: ["🎯", "Debt-free countdown"], trading: ["📈", "Trading start balance"] };
+    p = en.p[0]; var key = p.k, f = p.f && Object.keys(p.f)[0], t = KEYS[key];
+    if (key === "budgets" && f) return { icon: catMeta(f).e, title: f + " limit", text: p.f[f].b == null ? "set to " + fmt(p.f[f].a) : p.f[f].a == null ? "removed (was " + fmt(p.f[f].b) + ")" : to(p.f[f].b, p.f[f].a) };
+    if (key === "spendAdjust" && f) { a = money(num(p.f[f].a) - num(p.f[f].b)); return { icon: a > 0 ? "➕" : "➖", title: (/^\d{4}-\d\d$/.test(f) ? ymMonthName(f) : "Month") + " spending limit", text: (a > 0 ? "added " : "took off ") + fmt(Math.abs(a)) }; }
+    return { icon: t ? t[0] : "✎", title: t ? t[1] : "Settings", text: key === "currency" ? p.b + " → " + p.a : p.f ? fields(p.f) : MONEY.test(key) ? to(p.b, p.a) : "changed" };
+  }
+  function histSayDebt(p, to) {
+    var a = p.a, b = p.b, d = a || b, o = { icon: "💳", title: d.creditor || "Debt", text: "" }, out = [], sa = {}, sb = {}, seen = {}, pay;
+    if (!b || !a) { o.text = (a ? "added · " : "deleted · ") + fmt(d.remaining) + " left to pay"; return o; }
+    (b.payments || []).forEach(function (x) { seen[x.id] = JSON.stringify(x); });
+    pay = (a.payments || []).filter(function (x) { return seen[x.id] !== JSON.stringify(x); }).pop();
+    if (pay && !seen[pay.id]) { o.text = pay.kind === "reversal" ? ymMonthName(pay.month) + " marked unpaid · " + fmt(pay.amount) : fmt(pay.amount) + " paid for " + ymMonthName(pay.month); return o; }
+    if (pay || (a.payments || []).length !== (b.payments || []).length) out.push("payment changed");
+    debtSplits(a).forEach(function (x) { sa[x.ym] = x; }); debtSplits(b).forEach(function (x) { sb[x.ym] = x; });
+    Object.keys(Object.assign({}, sa, sb)).sort().forEach(function (m) {
+      if (histSame(sa[m], sb[m])) return;
+      var n = sa[m] ? Object.keys(sa[m].parts).length : 0;
+      out.push(ymMonthName(m) + (!sa[m] ? "'s split removed" : sb[m] ? "'s split changed" : n > 1 ? " split into " + n : " moved"));
+    });
+    if (!out.length) {
+      if (a.creditor !== b.creditor) out.push("renamed, was " + b.creditor);
+      if (num(a.payment) !== num(b.payment)) out.push("every month " + to(b.payment, a.payment));
+      if (money(a.remaining) !== money(b.remaining)) out.push("left to pay " + to(b.remaining, a.remaining));
+      if (!out.length) Object.keys(Object.assign({}, a.monthlyPlans, b.monthlyPlans)).sort().forEach(function (m) {
+        var x = (a.monthlyPlans || {})[m] || {}, y = (b.monthlyPlans || {})[m] || {};
+        if (out.length < 2 && x.amount !== y.amount && x.amount != null) out.push(ymMonthName(m) + (num(x.amount) > 0 ? " set to " + fmt(x.amount) : " skipped"));
+        else if (out.length < 2 && (x.note || "") !== (y.note || "")) out.push("note changed");
+      });
+      if (num(a.rate) !== num(b.rate)) out.push("interest " + num(b.rate) + "% → " + num(a.rate) + "%");
+      if ((a.startYm || "") !== (b.startYm || "")) out.push("first month changed");
+    }
+    o.text = out.slice(0, 2).join(" · ") || "changed";
+    return o;
+  }
+  function histDay(t) {
+    var d = ymdLocal(new Date(t)), y = new Date(today() + "T00:00:00"); y.setDate(y.getDate() - 1);
+    return d === today() ? "Today" : d === ymdLocal(y) ? "Yesterday" : new Date(t).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  }
+  function histHtml() {
+    var all = histLoad().slice().reverse(), last = all.filter(function (en) { return !en.u && !en.a && !en.x; })[0], dayNow = "", s, n = openHistory.n;
+    if (!all.length) return '<div class="empty">Nothing here yet.<br>Everything you change from now on shows up here, and you can undo it.</div>';
+    if (last) s = histSay(last);
+    return (last ? '<button type="button" class="btn hs-last" data-h="undo" data-i="' + last.i + '"><b>↶ Undo last change</b><span>' + esc(s.title + " · " + s.text) + '</span></button>' : '') +
+      all.slice(0, n).map(function (en) {
+        var x = histSay(en), dy = histDay(en.t), h = dy !== dayNow ? '<h3 class="hs-day">' + esc(dy) + '</h3>' : ''; dayNow = dy;
+        return h + '<div class="hs-row' + (en.u ? ' off' : '') + '"><span class="hs-ico" aria-hidden="true">' + esc(x.icon) + '</span><div class="hs-main"><strong>' + esc(x.title) + '</strong><span class="mini">' + esc(x.text) + '</span><span class="mini hs-time">' +
+          esc(new Date(en.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })) + (en.u ? ' · undone' : '') + '</span></div>' +
+          (en.a || en.x ? '' : '<button type="button" class="btn ghost sm" data-h="' + (en.u ? 'redo' : 'undo') + '" data-i="' + en.i + '" aria-label="' + (en.u ? 'Redo ' : 'Undo ') + esc(x.title) + '">' + (en.u ? '↷ Redo' : '↶ Undo') + '</button>') + '</div>';
+      }).join("") +
+      (all.length > n ? '<button type="button" class="btn ghost hs-more" data-h="more">Show older</button>' : '') +
+      '<p class="mini hs-foot">The last ' + HIST_MAX + ' changes made on this device. Photos and your PIN aren\'t included.</p>';
+  }
+  function paintHistory() { var b = el("hs_list"); if (b) b.innerHTML = histHtml(); }
+  function openHistory(from) {
+    if (locked && state.pin) return;
+    openHistory.n = 30;
+    el("ftToasts").textContent = ""; // those have the same Undo, and would cover the list
+    function close() { closePanel("ftHistory"); }
+    var o = openPanel("ftHistory", '<div class="qk-head"><button type="button" class="btn ghost sm" data-h="close">Close</button><h2 id="hs_title">History</h2><span></span></div><div id="hs_list">' + histHtml() + '</div>', from, close);
+    o.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-h]"), act = b && b.getAttribute("data-h"); if (!b) return;
+      if (act === "close") close();
+      else if (act === "more") { openHistory.n += 70; paintHistory(); }
+      else {
+        histGo(b.getAttribute("data-i"), act === "undo" ? -1 : 1); // render() repaints this list
+        b = o.querySelector('[data-h="close"]'); if (b) b.focus({ preventScroll: true });
+      }
+    });
+    o.querySelector('[data-h="close"]').focus({ preventScroll: true });
+  }
   function uid() { return Math.random().toString(36).slice(2, 10); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]; }); }
   function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
@@ -2623,6 +2966,31 @@
     });
     return b;
   }
+  // Build 121: does this debt still have an old split in it that the amounts don't match? Either the whole-debt one from build 119, or
+  // one that lost its own month's amount ("Put it back" in build 120 did that). Splitting on top of it would make every month wrong.
+  function debtMixedUp(d) {
+    if (!(num(d.remaining) > 0)) return false;
+    if (validDebtMonth(d.split) && (debtSplits(d).length || debtOwnMonths(d, thisMonth()).length)) return true;
+    return debtSplits(d).some(function (x) { return debtMonthBase(d, x.ym).fixed == null; });
+  }
+  // Start over: the same amount every month and this much left. Splits and months with their own amount go, payments stay.
+  function applyDebtReset(d, every, total) {
+    return withDebts([d], function () {
+      var cur = thisMonth(), from = debtCountsFrom(d), had = num(d.remaining), split = {}, old = validDebtMonth(d.split) ? d.split : "";
+      debtSplits(d).forEach(function (x) { split[x.ym] = 1; Object.keys(x.parts).forEach(function (m) { split[m] = 1; }); });
+      delete d.splits; delete d.split;
+      Object.keys(Object.assign({}, d.plans, d.monthlyPlans)).forEach(function (m) {
+        if (!validDebtMonth(m)) return;
+        var b = debtMonthBase(d, m); if (b.fixed == null) return;
+        if (!(b.paid > 0)) { if (m >= cur || b.fixed > 0 || split[m] || (old && m < old)) clearDebtMonthPlan(d, m); } // a month you skipped before stays skipped
+        else if (split[m] || b.fixed > b.paid) setDebtMonthPlan(d, m, Math.max(b.paid, every), b.note);
+      });
+      d.payment = money(every); d.remaining = money(total);
+      d.total = money(Math.max(total, num(d.total) + Math.min(0, total - had)));
+      keepDebtStart(d, from);
+      return {};
+    });
+  }
   // The month unpaid ones are counted from. Giving a later month its own amount, or ticking it first, must not move it:
   // an earlier month you haven't paid would just disappear from the page.
   function debtCountsFrom(d) { return debtTrackStart(d) || (num(d.payment) > 0 ? prevMonth(thisMonth()) : ""); }
@@ -2844,17 +3212,13 @@
   }
   function debtBtn(act, label, cls) { return '<button type="button" class="' + (cls || 'btn ghost sm') + '" id="de_b_' + act + '" data-de="' + act + '">' + label + '</button>'; }
   function openDebtPanel(s, title, html, from) {
-    var was = debtBeforeSplit(s.d);
     openPanel("ftDebt", '<div class="qk-head de-head">' + debtBtn("cancel", "Cancel") + '<h2 id="de_title">' + title + '</h2>' + debtBtn("save", "Save", "btn sm") + '</div>' +
-      (was ? '<div class="de-say de-old"><p>The last version split this <b>whole debt</b>, not just one month. Before that it was ' + fmt(was.payment) + ' a month, with ' + fmt(was.remaining) + ' left to pay.</p>' + debtBtn("back", "↶ Put it back") + '</div>' : '') + html, from, leaveDebtEdit);
+      (!s.reset && !s.isNew && debtMixedUp(s.d) ? '<div class="de-say de-old"><p>This debt still has an <b>old split</b> in it, so its amounts may look wrong.</p>' + debtBtn("reset", "↺ Fix the amounts") + '</div>' : '') + html, from, leaveDebtEdit);
     debtEd = s;
     var o = el("ftDebt");
     o.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-de]"), act = b && b.getAttribute("data-de"), i; if (!b || debtEd !== s) return;
-      if (act !== "back") { s.tap(b, act); return; }
-      i = debtPlace(s); if (i < 0) return;
-      keepDebtEdit(s, was, i, " · back to " + fmt(was.payment) + " a month");
-      (s.split ? openDebtSplit : openDebtEdit)(s.id, s.ym);
+      var b = e.target.closest("[data-de]"), act = b && b.getAttribute("data-de"); if (!b || debtEd !== s) return;
+      if (act === "reset") openDebtReset(s.id, s.ym); else s.tap(b, act);
     });
     o.addEventListener("input", function (e) { if (debtEd === s) s.type(e.target, e.target.id.slice(3)); });
     o.addEventListener("keydown", function (e) {
@@ -2922,6 +3286,7 @@
         box("orig", "Original total", orig) + (isNew ? '' : '<div class="de-f"><label for="de_note">Note for ' + mon + '</label><input id="de_note" value="' + esc(info.note) + '" autocomplete="off"/></div>') + '</div></details>' +
       (paid.length ? '<details class="dl-fold"><summary>Payments so far (' + paid.length + ')</summary><p class="mini">Paid off <strong>' + fmt(gone) + '</strong> of ' + fmt(orig) + '</p><div class="progress"><div style="width:' + (orig > 0 ? Math.round(gone / orig * 100) : 0) + '%"></div></div><ul class="debt-history">' +
         paid.map(function (x) { return '<li><span>' + esc(ymLabel(x.ym, true)) + '<br><span class="mini">Marked paid on ' + esc(fmtDay(x.date)) + '</span></span><strong>' + fmt(x.paid) + '</strong></li>'; }).join("") + '</ul></details>' : '') +
+      (isNew || !owes || debtMixedUp(d) ? '' : debtBtn("reset", "↺ Amounts look wrong? Start over", "linkbtn bgt-del de-reset")) +
       (isNew ? '' : debtBtn("del", "Delete this debt", "linkbtn bgt-del")), from);
   }
   // What you changed so far (see applyDebtEdit).
@@ -2969,7 +3334,6 @@
           changed(debtMonthBase(s.d, s.ym).fixed, old) ? ", because you gave it its own amount." : ", because that's all that's left by then."));
       }
       say.push(debtEdEnd(d));
-      if (s.d.split && debtOwnMonths(s.d, cur).length && !el("de_b_back") && !changed(f.every, old)) say.push("This whole debt is split into " + debtPaysLeft(s.d).list.length + " payments. To pay the same every month again, type that amount under Every month.");
     }
     if (!r.err && changed(f.paid, s.info.paid)) say.push("Your " + mon + " payment becomes " + fmt(f.paid) + " (it was " + fmt(s.info.paid) + ")" + (state.transactions.some(function (t) { return t.debtId === s.id && t.debtMonth === s.ym; }) ? ", in Transactions too." : "."));
     el("de_say").innerHTML = say.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join("");
@@ -3059,12 +3423,49 @@
     });
     return true;
   }
+  /* ---- Start over (build 121) ----
+     User: "i tried the split but the amount all seem to turn out wrong". Two numbers you know put a debt right again, whatever was
+     split or changed before. next = it came from ✂ Split: that opens right after. */
+  function openDebtReset(id, ym, from, next) {
+    if (locked && state.pin) return;
+    var d = state.debts.filter(function (x) { return x.id === id; })[0], before; if (!d) return;
+    closeQuickAdd(true); closeDebtEdit(true);
+    d = clone(d); before = debtBeforeSplit(d);
+    // What a split added (a bank fee) isn't part of what you normally owe.
+    var fee = debtSplits(d).reduce(function (t, x) { return money(t + Object.keys(x.parts).reduce(function (a, m) { return a + num(x.parts[m]); }, 0) - num(x.of)); }, 0);
+    var s = { id: id, ym: ym, d: d, json: JSON.stringify(d), owes: true, split: true, reset: true, next: next, amts: [], show: debtReShow,
+      type: function (x) { s.touched = true; debtReShow(x); }, tap: function (b, act) { if (act === "save") saveDebtReset(); else closeDebtEdit(); }, save: function () { saveDebtReset(); } };
+    openDebtPanel(s, next ? "First, check this" : "Start over",
+      '<p class="sp-what"><strong>' + esc(d.creditor) + '</strong>' + (next ? 'This debt still has an old split in it, so splitting now would give wrong amounts. ' : '') + 'Type the two normal amounts, without any split.</p>' +
+      debtBox(s, "every", "You normally pay every month", before ? before.payment : num(d.payment)) + debtBox(s, "total", "Left to pay in total", before ? before.remaining : money(num(d.remaining) - (d.split ? 0 : fee))) +
+      '<div id="de_say" class="de-say" aria-live="polite"></div><p class="mini">Old splits and changed months are removed. Payments you already made stay.</p>', from);
+    if (next) el("de_b_save").textContent = "Next";
+  }
+  function debtReShow() {
+    var s = debtEd; if (!s) return;
+    var every = money(num(val("de_every"))), total = money(num(val("de_total"))), d = clone(s.d), p, list;
+    if (!(every > 0) || !(total > 0)) { el("de_say").innerHTML = '<p>Type both amounts to see what you\'ll pay.</p>'; return; }
+    applyDebtReset(d, every, total); p = debtPaysLeft(d); list = p.list;
+    el("de_say").innerHTML = '<table class="sp-table"><thead><tr><th>Month</th><th>You pay</th></tr></thead><tbody>' + list.slice(0, 4).map(function (x) {
+      return '<tr><td>' + esc(ymLabel(x.ym)) + (x.ym < thisMonth() ? ' <span class="mini">not paid yet</span>' : '') + '</td><td>' + fmt(x.amt) + '</td></tr>';
+    }).join("") + '</tbody></table><p>' + (list.length > 4 ? '… and so on. ' : '') + esc(debtEdEnd(d)) + '</p>';
+  }
+  function saveDebtReset() {
+    var s = debtEd, every = money(num(val("de_every"))), total = money(num(val("de_total"))), d, i; if (!s || !el("ftDebt") || debtBelowZero()) return;
+    if (!(every > 0)) { debtStop("How much do you normally pay every month?", el("de_every")); return; }
+    if (!(total > 0)) { debtStop("How much is left to pay?", el("de_total")); return; }
+    i = debtPlace(s); if (i < 0) return;
+    d = clone(s.d); applyDebtReset(d, every, total);
+    if (JSON.stringify(d) === s.json) closeDebtEdit(!!s.next); else keepDebtEdit(s, d, i, " · " + fmt(every) + " a month again");
+    if (s.next) openDebtSplit(s.id, s.ym);
+  }
   /* ---- Split one month's payment (build 120) ----
      Three questions: over how many months, from when, and how much each month. Below them: what you'll pay in each of those months. */
   function openDebtSplit(id, ym, from) {
     if (locked && state.pin) return;
     var cur = thisMonth(), d = state.debts.filter(function (x) { return x.id === id; })[0]; if (!d) return;
     if (!validDebtMonth(ym)) ym = cur;
+    if (debtMixedUp(d)) { openDebtReset(id, ym, from, true); return; }
     closeQuickAdd(true); closeDebtEdit(true);
     d = clone(d);
     var was = debtSplitOf(d, ym), old = was ? Object.keys(was.parts).sort() : [], next = ym > cur ? ym : cur, first = was ? old[0] : next, mon = esc(debtMonName(ym)), asks = debtAsks(d, first < ym ? first : ym, ymAdd(next, 61));
@@ -5509,6 +5910,7 @@
     openSync: function () { currentTab = "data"; moreOpen = false; window.scrollTo(0, 0); render(); },
     retrySync: function () { if (cloud.user && cloud.db) subscribe(); else if (!initCloud()) toast("Cloud connection is unavailable", "!"); },
     // Build 106: on any page but Transactions, the teal + opens the quick "Log a spend" panel right there.
+    history: function (e) { openHistory(e.el); },
     newTx: function () {
       if (currentTab !== "transactions") { moreOpen = false; openQuickAdd("expense", document.activeElement); return; }
       moreOpen = false; window.scrollTo(0, 0); render(); if (el("t_amount")) el("t_amount").focus();
@@ -6042,7 +6444,7 @@
     editCfg: function () { localStorage.removeItem("fb_config"); location.reload(); },
     impClick: function () { if (el("impFile")) el("impFile").click(); },
     goBackup: function () { currentTab = "data"; moreOpen = false; window.scrollTo(0, 0); render(); },
-    clear: function () { if (confirm("Erase ALL data on this device? Export a backup first if unsure.")) { state = clone(defaultData); save(); render(); } }
+    clear: function () { if (confirm("Erase ALL data on this device? Export a backup first if unsure.")) { state = clone(defaultData); histWipe(); histBase = ""; save(); render(); } }
   };
 
   function svgi(body) { return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>'; }
@@ -6064,6 +6466,7 @@
     eyeOff: '<path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A11 11 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-3 3.5M6.3 6.3A18 18 0 0 0 2 12s3.5 7 10 7a11 11 0 0 0 5.7-1.6"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     moon: '<path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13z"/>',
+    history: '<path d="M3.5 4v5h5"/><path d="M4.1 15a8.5 8.5 0 1 0 .6-7.3L3.5 9"/><path d="M12 7.5V12l3 2"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     roadmap: '<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8.3 18h6a3 3 0 0 0 0-6h-4.6a3 3 0 0 1 0-6H16"/>',
     forecast: '<path d="M3 3v18h18"/><path d="M7 15l3.5-4 3 2.5L20 8"/><path d="M20 8v3.5"/><path d="M20 8h-3.5"/>',
@@ -6129,7 +6532,7 @@
     document.body.classList.toggle("menu-open", moreOpen && !(locked && state.pin));
     if (locked && state.pin) {
       // Locked: nothing of the app may stay on screen (quick panel, year story, floating +).
-      ["ftQuick", "ftDebt", "ftYear"].forEach(function (id) { var x = el(id); if (x) x.remove(); });
+      ["ftQuick", "ftDebt", "ftYear", "ftHistory"].forEach(function (id) { var x = el(id); if (x) x.remove(); });
       document.body.classList.remove("qa-open", "yr-open");
       if (setupQuickFab.fab) setupQuickFab.fab.classList.remove("show");
       if (watchQuickFab.io) { watchQuickFab.io.disconnect(); watchQuickFab.io = null; }
@@ -6185,6 +6588,7 @@
     }
     var topTools = '<div class="app-tools">' + syncIndicator() + '<div class="toolbar">' +
       '<button class="btn" data-act="newTx" title="Add transaction" aria-label="Add transaction">' + svgi(NAVICONS.transactions) + '<span class="action-label"> Add transaction</span></button>' +
+      '<button class="tool-btn" data-act="history" title="History &amp; undo" aria-label="History and undo">' + svgi(NAVICONS.history) + '</button>' +
       '<button class="tool-btn" data-act="privacy" title="' + (privacy ? 'Show amounts' : 'Hide amounts') + '" aria-label="' + (privacy ? 'Show amounts' : 'Hide amounts') + '" aria-pressed="' + privacy + '">' + svgi(privacy ? NAVICONS.eyeOff : NAVICONS.eye) + '</button>' +
       '<button class="tool-btn" data-act="theme" title="' + (theme === "light" ? 'Dark mode' : 'Light mode') + '" aria-label="' + (theme === "light" ? 'Dark mode' : 'Light mode') + '">' + svgi(theme === "light" ? NAVICONS.moon : NAVICONS.sun) + '</button>' +
       '<button class="tool-btn" data-act="lockNow" title="' + (state.pin ? 'Lock app' : 'Set up app lock') + '" aria-label="' + (state.pin ? 'Lock app' : 'Set up app lock') + '">' + svgi(NAVICONS.lock) + '</button>' + '</div></div>';
@@ -6209,6 +6613,7 @@
     if (entering) { countUpNumbers(); staggerLists(); endPageEnter(); glideNav(beforeNav); revealBelow(); } else { flashChangedNumbers(before); markNewRows(beforeRows); glideBars(beforeBars); glideRings(beforeRings); }
     clearTimeout(render.badgeT); render.badgeT = setTimeout(checkNewBadges, 500);
     try { watchQuickFab(); } catch (e) {}
+    try { paintHistory(); } catch (e) {} // if it's open
     // Opened from a home-screen shortcut (?add=expense / ?add=income): show the quick panel once the app is up.
     if (quickAdd.pending) { var qp = quickAdd.pending; quickAdd.pending = null; setTimeout(function () { if (!(locked && state.pin)) openQuickAdd(qp); else quickAdd.pending = qp; }, 400); }
   }
@@ -6687,7 +7092,7 @@
             if (ph.budget && ph.budget.length) { budgetPhotos = ph.budget; saveBudgetPhotos(); restored += ph.budget.length; }
             if (ph.goal && ph.goal.length) { goalPhotos = ph.goal; saveGoalPhotos(); restored += ph.goal.length; }
           }
-          save(); render();
+          save("import"); render();
           el("dataMsg").innerHTML = '<div class="hint">✓ Data restored successfully' + (restored ? ' — including ' + restored + ' photo' + (restored === 1 ? '' : 's') + '.' : '.') + '</div>';
         }
         catch (err) { if (el("dataMsg")) el("dataMsg").innerHTML = '<div class="hint bad">✕ Could not read that file.</div>'; }
@@ -6723,9 +7128,9 @@
       lvPreview();
     }
     if (el("pace_target")) el("pace_target").onchange = function () { state.paceTarget = this.value || ""; save(); render(); };
-    if (el("em_exp")) el("em_exp").oninput = function () { state.emergency.monthlyExpenses = num(this.value); save(); paintEmergency(); };
-    if (el("em_cur")) el("em_cur").oninput = function () { state.emergency.current = num(this.value); save(); paintEmergency(); };
-    if (el("em_months")) el("em_months").oninput = function () { state.emergency.months = num(this.value); save(); paintEmergency(); };
+    if (el("em_exp")) el("em_exp").oninput = function () { state.emergency.monthlyExpenses = num(this.value); save("typing"); paintEmergency(); };
+    if (el("em_cur")) el("em_cur").oninput = function () { state.emergency.current = num(this.value); save("typing"); paintEmergency(); };
+    if (el("em_months")) el("em_months").oninput = function () { state.emergency.months = num(this.value); save("typing"); paintEmergency(); };
   }
 
   // boot
@@ -6750,6 +7155,7 @@
     applyTheme();
     try { setupSwipeTabs(); } catch (e) {}
     if (state.pin && isManuallyLocked()) locked = true; // only stays locked if you pressed 🔒 last time
+    histBase = JSON.stringify(state); // History starts from what was saved last time
     applyRecurring();
     applySubscriptions();
     recordNetWorth();
